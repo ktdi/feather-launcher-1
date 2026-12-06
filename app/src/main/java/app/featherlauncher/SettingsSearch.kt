@@ -145,7 +145,7 @@ class SettingsSearch(private val s: SettingsActivity) {
             return
         }
         content.addView(Components.group(s, p, found.map { e ->
-            Components.row(s, p, e.icon, e.title, subtitle = e.path.ifEmpty { null }, chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, e.icon, e.title, subtitle = e.path.ifEmpty { null }, chevron = true) {
                 s.findPicked = e.id
                 s.openSetting(e, fromFind = true)
             }.apply {

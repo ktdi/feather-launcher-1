@@ -102,7 +102,8 @@ object Components {
         value: String? = null,
         color: Int = p.text,
         chevron: Boolean = false,
-        inset: Int = Ui.SPACE_XL,
+        /** From the edge to the icon or label: [Ui.SPACE_L] in a group; [Ui.SPACE_XL] in a sheet, in line with its title. */
+        inset: Int = Ui.SPACE_L,
         /** Shown before the value: a color dot or a shape. */
         trailing: View? = null,
         /** A second line under the label, for values too long to sit on the right. */

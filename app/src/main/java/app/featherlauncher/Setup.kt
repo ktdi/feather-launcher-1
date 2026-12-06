@@ -154,7 +154,7 @@ object Setup {
 
     /** One item that's on: icon, what and why, and "Allowed"; tapping it goes where it can be changed. */
     fun allowedRow(a: Activity, p: Palette, item: Item): View =
-        Components.row(a, p, item.icon, item.allowedTitle, "Allowed", subtitle = item.why, chevron = true, inset = Ui.SPACE_L) {
+        Components.row(a, p, item.icon, item.allowedTitle, "Allowed", subtitle = item.why, chevron = true) {
             (item.manage ?: item.start)(a)
         }
 

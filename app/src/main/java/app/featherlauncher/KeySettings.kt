@@ -55,7 +55,7 @@ class KeySettings(private val s: SettingsActivity) {
         val down = listOf("Smart Search", "Notifications")
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "Swipe down", down[if (prefs.swipeDownSearch) 0 else 1],
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 Components.choiceSheet(s, p, s.overlays, "Swipe down on the home screen", down.map { it to null },
                     if (prefs.swipeDownSearch) 0 else 1) {
                     prefs.swipeDownSearch = it == 0
@@ -75,8 +75,8 @@ class KeySettings(private val s: SettingsActivity) {
                     Scope.HOME -> " · Home screen"
                     Scope.APP -> " · In ${packageLabel(sc.app)}"
                 },
-                chevron = true, inset = Ui.SPACE_L) { edit(ShortcutDraft.of(sc)) }
-        } + Components.row(s, p, R.drawable.ic_add, "Add shortcut", color = p.accent, inset = Ui.SPACE_L) { edit(ShortcutDraft()) }
+                chevron = true) { edit(ShortcutDraft.of(sc)) }
+        } + Components.row(s, p, R.drawable.ic_add, "Add shortcut", color = p.accent) { edit(ShortcutDraft()) }
         content.addView(Components.group(s, p, rows))
         content.addView(Components.footnote(s, p, "Press, hold or double press a key to open an app, call someone, turn on the flashlight and more."))
 
@@ -153,9 +153,9 @@ class KeySettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "Key", keyLabel(draft) ?: "Choose",
-                chevron = true, inset = Ui.SPACE_L) { captureKey(draft) },
+                chevron = true) { captureKey(draft) },
             Components.row(s, p, 0, "Action",
-                draft.action?.let { KeyShortcuts.describe(it, ::appLabel) } ?: "Choose", chevron = true, inset = Ui.SPACE_L) {
+                draft.action?.let { KeyShortcuts.describe(it, ::appLabel) } ?: "Choose", chevron = true) {
                 pickAction("Choose an action", draft.action) { picked ->
                     draft.action = picked
                     s.build()
@@ -185,7 +185,7 @@ class KeySettings(private val s: SettingsActivity) {
             content.addView(s.spacer())
             content.addView(Components.group(s, p, listOf(
                 Components.row(s, p, 0, "App", draft.app?.let(::packageLabel) ?: "Choose",
-                    chevron = true, inset = Ui.SPACE_L) { pickScopeApp(draft) },
+                    chevron = true) { pickScopeApp(draft) },
             )))
         }
         explain(draft)?.let { content.addView(Components.footnote(s, p, it)) }

@@ -25,10 +25,10 @@ class NotificationSettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         val rows = store.filters.map { f ->
             Components.row(s, p, 0, appName(f.app), subtitle = summary(f),
-                color = if (f.enabled) p.text else p.textTertiary, chevron = true, inset = Ui.SPACE_L) {
+                color = if (f.enabled) p.text else p.textTertiary, chevron = true) {
                 edit(f, isNew = false)
             }
-        } + Components.row(s, p, R.drawable.ic_add, "Add filter", color = p.accent, inset = Ui.SPACE_L) {
+        } + Components.row(s, p, R.drawable.ic_add, "Add filter", color = p.accent) {
             edit(NotificationFilter(System.currentTimeMillis(), null, emptyList()), isNew = true)
         }
         content.addView(Components.group(s, p, rows))
@@ -40,7 +40,7 @@ class NotificationSettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "Hidden notifications", if (count == 0) "None" else count.toString(),
-                chevron = true, inset = Ui.SPACE_L) { s.open(SettingsActivity.Page.NOTIFICATION_HISTORY) },
+                chevron = true) { s.open(SettingsActivity.Page.NOTIFICATION_HISTORY) },
         )))
     }
 
@@ -85,11 +85,11 @@ class NotificationSettings(private val s: SettingsActivity) {
 
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, 0, "App", appName(f.app), chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "App", appName(f.app), chevron = true) {
                 pickApp(f.app) { update(f.copy(app = it)) }
             },
             Components.row(s, p, 0, "Words or phrases",
-                subtitle = if (f.words.isEmpty()) "Any notification" else f.words.joinToString(", "), chevron = true, inset = Ui.SPACE_L) {
+                subtitle = if (f.words.isEmpty()) "Any notification" else f.words.joinToString(", "), chevron = true) {
                 // Kept however the sheet is closed: clearing the words and swiping it away means no words.
                 s.overlays.showInputAllowingEmpty("Words or phrases", f.words.joinToString(", "), "sale, promo code", saveOnClose = true) {
                     update(f.copy(words = NotificationFilter.parseWords(it)))
@@ -113,7 +113,7 @@ class NotificationSettings(private val s: SettingsActivity) {
             content.addView(s.spacer())
             content.addView(Components.group(s, p, listOf(
                 Components.row(s, p, 0, "Hide notifications", f.during?.let(::limitName)?.let { "During $it" } ?: "Always",
-                    chevron = true, inset = Ui.SPACE_L) {
+                    chevron = true) {
                     Components.choiceSheet(s, p, s.overlays, "Hide notifications",
                         listOf("Always" to null) + limits.map { "During ${it.name}" to null },
                         limits.indexOfFirst { it.id == f.during } + 1) { i ->

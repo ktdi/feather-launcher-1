@@ -427,7 +427,7 @@ class SettingsActivity : Activity() {
                 "${prefs.themeMode.label} · ${if (prefs.homeColor == 0 && prefs.accentColor == 0) "Colors from wallpaper" else "Your colors"}"),
             // A page of its own, next to Appearance, as on Pixel, Samsung and iPhone.
             Components.row(this, p, SettingsIndex.iconOf(null), "Wallpaper", subtitle = CurrentWallpaper.name(this),
-                chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, null)) {
+                chevron = true, iconColor = SettingsIndex.colorOf(p, null)) {
                 startActivity(Intent(this, WallpaperActivity::class.java))
             },
         )))
@@ -516,7 +516,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun pageRow(p: Palette, page: Page, summary: String) =
-        Components.row(this, p, SettingsIndex.iconOf(page), page.title, subtitle = summary, chevron = true, inset = Ui.SPACE_L,
+        Components.row(this, p, SettingsIndex.iconOf(page), page.title, subtitle = summary, chevron = true,
             iconColor = SettingsIndex.colorOf(p, page)) {
             if (page == Page.HIDDEN && prefs.hiddenPin != null) PinPad.ask(this, palette, overlays, prefs.hiddenPin!!, "To change hidden apps") { open(page) }
             else open(page)
@@ -541,7 +541,7 @@ class SettingsActivity : Activity() {
         content.addView(heading(p, "Colors"))
         content.addView(spacer())
         content.addView(Components.group(this, p, listOf(
-            Components.row(this, p, 0, "Theme", prefs.themeMode.label, chevron = true, inset = Ui.SPACE_L) {
+            Components.row(this, p, 0, "Theme", prefs.themeMode.label, chevron = true) {
                 val pictures = listOf(OptionPicture.Kind.THEME_PHONE, OptionPicture.Kind.THEME_LIGHT, OptionPicture.Kind.THEME_DARK)
                 Components.choiceSheet(this, p, overlays, "Theme", ThemeMode.entries.mapIndexed { i, mode -> mode.label to OptionPicture(this, pictures[i], p) },
                     prefs.themeMode.ordinal, previewSize = PICTURE) {
@@ -549,12 +549,12 @@ class SettingsActivity : Activity() {
                     build()
                 }
             },
-            Components.row(this, p, 0, "Background color", colorName(prefs.homeColor), chevron = true, inset = Ui.SPACE_L,
+            Components.row(this, p, 0, "Background color", colorName(prefs.homeColor), chevron = true,
                 trailing = Components.swatch(this, homeTone), subtitle = "Dock, widgets and app list") {
                 colorSheet("Background color", prefs.homeColor,
                     Palette.from(this, prefs.colorStyle, prefs.themeMode, prefs.accentColor, homeColor = 0).piece or OPAQUE) { prefs.homeColor = it }
             },
-            Components.row(this, p, 0, "Accent color", colorName(prefs.accentColor), chevron = true, inset = Ui.SPACE_L,
+            Components.row(this, p, 0, "Accent color", colorName(prefs.accentColor), chevron = true,
                 trailing = Components.swatch(this, userAccent), subtitle = "Clock, buttons and selected tabs") {
                 colorSheet("Accent color", prefs.accentColor,
                     Palette.from(this, prefs.colorStyle, prefs.themeMode, 0).homeAccent) { prefs.accentColor = it }
@@ -564,7 +564,7 @@ class SettingsActivity : Activity() {
         content.addView(heading(p, "Icons"))
         content.addView(spacer())
         content.addView(Components.group(this, p, listOf(
-            Components.row(this, p, 0, "Icon shape", shape.label, chevron = true, inset = Ui.SPACE_L,
+            Components.row(this, p, 0, "Icon shape", shape.label, chevron = true,
                 trailing = Components.shapeGlyph(this, shape, p.textSecondary)) {
                 Components.choiceSheet(this, p, overlays, "Icon shape",
                     IconShape.entries.map { it.label to Components.shapeGlyph(this, it, p.textSecondary) }, shape.ordinal) {
@@ -574,7 +574,7 @@ class SettingsActivity : Activity() {
                 }
             },
             // Light, dark or tinted, or following the theme.
-            Components.row(this, p, 0, "Icon style", look.label, chevron = true, inset = Ui.SPACE_L,
+            Components.row(this, p, 0, "Icon style", look.label, chevron = true,
                 trailing = lookSample(look)) {
                 Components.choiceSheet(this, p, overlays, "Icon style",
                     IconLookSetting.entries.map { lookName(it) to lookSample(it) }, look.ordinal) {
@@ -741,7 +741,7 @@ class SettingsActivity : Activity() {
         val layouts = listOf("Grid", "List")
         content.addView(Components.group(this, p, listOf(
             Components.row(this, p, 0, "Style", styles[if (prefs.drawerCategories) 0 else 1],
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 val pictures = listOf(OptionPicture.Kind.CATEGORIES, OptionPicture.Kind.ALL_APPS)
                 Components.choiceSheet(this, p, overlays, "App list style", styles.mapIndexed { i, it -> it to OptionPicture(this, pictures[i], p) },
                     if (prefs.drawerCategories) 0 else 1, previewSize = PICTURE) {
@@ -750,7 +750,7 @@ class SettingsActivity : Activity() {
                 }
             },
             Components.row(this, p, 0, "Show apps as", layouts[if (prefs.drawerGrid) 0 else 1],
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 val pictures = listOf(OptionPicture.Kind.GRID, OptionPicture.Kind.LIST)
                 Components.choiceSheet(this, p, overlays, "Show apps as", layouts.mapIndexed { i, it -> it to OptionPicture(this, pictures[i], p) },
                     if (prefs.drawerGrid) 0 else 1, previewSize = PICTURE) {
@@ -780,7 +780,7 @@ class SettingsActivity : Activity() {
         content.addView(spacer())
         val history = SearchHistory.get(this)
         content.addView(Components.group(this, p, listOf(
-            Components.row(this, p, 0, "Clear search history", if (history.isEmpty) "Empty" else null, inset = Ui.SPACE_L) {
+            Components.row(this, p, 0, "Clear search history", if (history.isEmpty) "Empty" else null) {
                 if (!history.isEmpty) confirm("Clear search history?", "Search forgets which results you picked after typing. Top match starts learning again.",
                     "Clear", "Cancel") {
                     history.clear()
@@ -818,7 +818,7 @@ class SettingsActivity : Activity() {
         content.addView(spacer())
         content.addView(Components.group(this, p, listOf(
             Components.row(this, p, 0, "PIN", if (prefs.hiddenPin == null) "Off" else "On",
-                chevron = true, inset = Ui.SPACE_L) { pinOptions() },
+                chevron = true) { pinOptions() },
         )))
         content.addView(Components.footnote(this, p, "Asks for a PIN before showing hidden apps or this page."))
         val apps = Categories(this).sorted(Categories.HIDDEN, repo.apps.filter { it.key in prefs.hidden })
@@ -844,7 +844,7 @@ class SettingsActivity : Activity() {
     private fun system(p: Palette) {
         content.addView(spacer())
         content.addView(Components.group(this, p, listOf(
-            Components.row(this, p, SettingsIndex.iconOf(Page.MAIN, "backup"), "Backup and restore", chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "backup")) { backupSheet() },
+            Components.row(this, p, SettingsIndex.iconOf(Page.MAIN, "backup"), "Backup and restore", chevron = true, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "backup")) { backupSheet() },
             Updates.get(this).available.let { release ->
                 Components.row(this, p, SettingsIndex.iconOf(Page.MAIN, "updates"), "Updates",
                     // Where updates stand; the version itself is under the logo at the bottom.
@@ -853,24 +853,24 @@ class SettingsActivity : Activity() {
                         Updates.get(this).lastChecked > 0 -> "Up to date"
                         else -> null
                     },
-                    chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "updates"), trailing = release?.let { Components.swatch(this, p.accent) }) { updatesSheet() }
+                    chevron = true, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "updates"), trailing = release?.let { Components.swatch(this, p.accent) }) { updatesSheet() }
             },
             Components.row(this, p, SettingsIndex.iconOf(Page.PERMISSIONS), "Permissions", subtitle = Setup.summary(this),
-                chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.PERMISSIONS)) { open(Page.PERMISSIONS) },
-            Components.row(this, p, SettingsIndex.iconOf(Page.MAIN, "phone_settings"), "Phone settings", chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "phone_settings")) {
+                chevron = true, iconColor = SettingsIndex.colorOf(p, Page.PERMISSIONS)) { open(Page.PERMISSIONS) },
+            Components.row(this, p, SettingsIndex.iconOf(Page.MAIN, "phone_settings"), "Phone settings", chevron = true, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "phone_settings")) {
                 startSafely(Intent(Settings.ACTION_SETTINGS))
             },
         )))
         content.addView(spacer())
         content.addView(Components.group(this, p, listOf(
-            Components.row(this, p, SettingsIndex.iconOf(Page.MAIN, "setup"), "Run setup again", chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "setup")) {
+            Components.row(this, p, SettingsIndex.iconOf(Page.MAIN, "setup"), "Run setup again", chevron = true, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "setup")) {
                 OnboardingActivity.start(this)
             },
-            Components.row(this, p, SettingsIndex.iconOf(Page.FEEDBACK), "Send feedback", chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.FEEDBACK)) {
+            Components.row(this, p, SettingsIndex.iconOf(Page.FEEDBACK), "Send feedback", chevron = true, iconColor = SettingsIndex.colorOf(p, Page.FEEDBACK)) {
                 feedbackFocus = true
                 open(Page.FEEDBACK)
             },
-            Components.row(this, p, SettingsIndex.iconOf(Page.SHARE), "Share Feather", chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.SHARE)) {
+            Components.row(this, p, SettingsIndex.iconOf(Page.SHARE), "Share Feather", chevron = true, iconColor = SettingsIndex.colorOf(p, Page.SHARE)) {
                 open(Page.SHARE)
             },
         )))
@@ -1032,14 +1032,14 @@ class SettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(Ui.SPACE_M))
             addView(Components.row(this@SettingsActivity, p, R.drawable.ic_arrow_downward, "Save a backup",
-                subtitle = "Your home screen and settings") {
+                subtitle = "Your home screen and settings", inset = Ui.SPACE_XL) {
                 overlays.dismiss()
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("application/json").putExtra(Intent.EXTRA_TITLE, Backup.fileName()), REQUEST_BACKUP)
             })
             addView(Components.row(this@SettingsActivity, p, R.drawable.ic_arrow_upward, "Restore from a backup",
-                subtitle = "Replaces your current setup. You'll need to add widgets again.") {
+                subtitle = "Replaces your current setup. You'll need to add widgets again.", inset = Ui.SPACE_XL) {
                 overlays.dismiss()
                 @Suppress("DEPRECATION")
                 startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -1095,11 +1095,11 @@ class SettingsActivity : Activity() {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(Ui.SPACE_M))
-            addView(Components.row(this@SettingsActivity, palette, R.drawable.ic_edit, "Change PIN") {
+            addView(Components.row(this@SettingsActivity, palette, R.drawable.ic_edit, "Change PIN", inset = Ui.SPACE_XL) {
                 overlays.dismiss()
                 root.postDelayed({ PinPad.ask(this@SettingsActivity, palette, overlays, pin, "To change your PIN") { root.postDelayed(setNew, 160) } }, 160)
             })
-            addView(Components.row(this@SettingsActivity, palette, R.drawable.ic_close, "Turn off PIN", color = palette.danger) {
+            addView(Components.row(this@SettingsActivity, palette, R.drawable.ic_close, "Turn off PIN", color = palette.danger, inset = Ui.SPACE_XL) {
                 overlays.dismiss()
                 root.postDelayed({
                     PinPad.ask(this@SettingsActivity, palette, overlays, pin, "To turn off the PIN") {

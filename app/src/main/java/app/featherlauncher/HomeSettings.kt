@@ -36,7 +36,7 @@ class HomeSettings(private val s: SettingsActivity) {
             show(preview, size)
         }.apply { visibility = if (prefs.showDock) View.VISIBLE else View.GONE }
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, 0, "App grid", size.label, chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "App grid", size.label, chevron = true) {
                 s.open(SettingsActivity.Page.GRID)
             },
             Components.toggleRow(s, p, 0, "Dock", prefs.showDock) {

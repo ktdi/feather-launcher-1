@@ -1616,13 +1616,13 @@ class HomeActivity : Activity(), HomeScreen.Host {
         }
         categories.list.forEach { c ->
             column.addView(Components.row(this, palette, c.iconRes, c.name,
-                value = if (c.id == current) "Current" else null) {
+                value = if (c.id == current) "Current" else null, inset = Ui.SPACE_XL) {
                 categories.assign(entry, c.id)
                 overlays.dismiss()
                 updateResults()
             })
         }
-        column.addView(Components.row(this, palette, R.drawable.ic_add, "New category", color = palette.accent) {
+        column.addView(Components.row(this, palette, R.drawable.ic_add, "New category", color = palette.accent, inset = Ui.SPACE_XL) {
             newCategory(entry)
         })
         overlays.showSheet("Category for ${entry.label}", android.widget.ScrollView(this).apply {

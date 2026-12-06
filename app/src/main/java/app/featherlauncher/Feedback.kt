@@ -56,7 +56,7 @@ class FeedbackSettings(private val s: SettingsActivity) {
         })
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, 0, "See what's sent", chevron = true, inset = Ui.SPACE_L) { detailsSheet(p) },
+            Components.row(s, p, 0, "See what's sent", chevron = true) { detailsSheet(p) },
         )))
         content.addView(Components.footnote(s, p,
             "Your phone model, Android version, Feather version and Feather settings are sent with it. No names, contacts, apps or places."))
