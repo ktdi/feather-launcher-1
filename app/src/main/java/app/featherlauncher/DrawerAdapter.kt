@@ -176,7 +176,7 @@ class DrawerAdapter(
             return
         }
         tile.show(icon(app), isLocked(app), isNew(app), badge(app), SmartSearch.highlight(app.label, query, p.onWall))
-        tile.alpha = if (app.key == dragging?.key) 0f else 1f
+        tile.landing = app.key == dragging?.key
         tile.setOnClickListener { onClick(app, tile.icon) }
         tile.setOnLongClickListener { onLongClick(app, it); true }
     }
@@ -205,8 +205,10 @@ class DrawerAdapter(
         row.translationX = 0f
         row.translationY = 0f
         row.tag = app
-        row.alpha = if (app.key == dragging?.key) 0f else 1f
-        val image = row.getChildAt(0) as ImageView
+        val landing = app.key == dragging?.key
+        val image = row.getChildAt(0) as AppIcon
+        image.landing = landing
+        for (i in 1 until row.childCount) row.getChildAt(i).visibility = if (landing) View.INVISIBLE else View.VISIBLE
         image.setImageBitmap(icon(app))
         IconBadges.apply(image, isLocked(app), isNew(app), 40, badge(app))
         (row.getChildAt(1) as TextView).text = SmartSearch.highlight(app.label, query, p.onWall)

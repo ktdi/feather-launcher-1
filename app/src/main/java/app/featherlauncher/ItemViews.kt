@@ -98,6 +98,8 @@ class AppIconView(context: Context, val item: HomeItem) : LinearLayout(context) 
         const val NAME_SP = 12f
         /** The shade over a pressed icon. */
         const val PRESSED = 0x40000000
+        /** Where something being dragged will land: the same faint square on the home screen and in the app list. */
+        const val LANDING = 0x33FFFFFF
         const val NAME_PADDING = 4
 
         /** The letter spacing for [name] in [room] px: a little closer when that makes it fit. */
@@ -465,7 +467,23 @@ class AppIcon(context: Context) : ImageView(context) {
             invalidate()
         }
 
+    /** Where the app being dragged will land: only a faint square in its place, as on the home screen. */
+    var landing = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     override fun onDraw(canvas: android.graphics.Canvas) {
+        if (landing) {
+            val size = (width - paddingLeft - paddingRight).toFloat()
+            val radius = AppIconView.shape.corner * size
+            shade.color = AppIconView.LANDING
+            canvas.drawRoundRect(paddingLeft.toFloat(), paddingTop.toFloat(), paddingLeft + size, paddingTop + size, radius, radius, shade)
+            shade.color = AppIconView.PRESSED
+            return
+        }
         super.onDraw(canvas)
         if (!isPressed || lifted) return
         canvas.save()
@@ -477,6 +495,11 @@ class AppIcon(context: Context) : ImageView(context) {
     override fun drawableStateChanged() {
         super.drawableStateChanged()
         invalidate()
+    }
+
+    // Its badges are drawn on top; a landing spot has none.
+    override fun onDrawForeground(canvas: android.graphics.Canvas) {
+        if (!landing) super.onDrawForeground(canvas)
     }
 }
 
@@ -510,6 +533,14 @@ class AppTile(context: android.content.Context, p: Palette) : LinearLayout(conte
         addView(icon, LayoutParams(Ui.dp(context, SIZE), Ui.dp(context, SIZE)))
         addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
     }
+
+    /** Where the app being dragged will land: its icon's place as a faint square, without its name. */
+    var landing = false
+        set(value) {
+            field = value
+            icon.landing = value
+            name.visibility = if (value) INVISIBLE else VISIBLE
+        }
 
     /** Shows [app]: its [picture] with its marks (locked, new, notifications), and its [label]. */
     fun show(picture: android.graphics.Bitmap?, locked: Boolean, isNew: Boolean, badge: Int, label: CharSequence) {

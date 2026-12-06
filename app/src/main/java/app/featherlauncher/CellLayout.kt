@@ -31,7 +31,7 @@ class CellLayout(context: Context, attrs: AttributeSet? = null) : ViewGroup(cont
     /** Dropping here makes or fills a folder: draw the highlight stronger. */
     var dropPreviewGrow = false
 
-    private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
+    private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AppIconView.LANDING }
 
     init {
         setWillNotDraw(false)
@@ -239,7 +239,7 @@ class CellLayout(context: Context, attrs: AttributeSet? = null) : ViewGroup(cont
                 val cx = r.exactCenterX()
                 val cy = r.exactCenterY() - iconOffset
                 val radius = Ui.dp(context, AppIconView.corner(sizeDp) + inset).toFloat()
-                previewPaint.color = if (dropPreviewGrow) 0x55FFFFFF else 0x33FFFFFF
+                previewPaint.color = if (dropPreviewGrow) 0x55FFFFFF else AppIconView.LANDING
                 canvas.drawRoundRect(cx - half, cy - half, cx + half, cy + half, radius, radius, previewPaint)
             } else {
                 // Exactly where the widget's card will be, with its corners.
