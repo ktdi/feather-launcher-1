@@ -1737,7 +1737,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             homeScreen.isKeyMoving -> homeScreen.cancelKeyMove()
             keyMover != null -> keyMover?.undo?.invoke().also { keyMover = null }
             PinPad.active?.takeIf { overlays.isShowing }?.back() == true -> Unit
-            overlays.dismiss() -> Unit
+            overlays.back() -> Unit
             overlays.dismissScreen() -> Unit
             homeScreen.finishResize() -> Unit
             homeScreen.leaveWidget() -> Unit

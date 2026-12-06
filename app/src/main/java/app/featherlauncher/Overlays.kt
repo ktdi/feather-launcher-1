@@ -97,7 +97,24 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         })
     }
 
+    /** Closes everything open: a menu, and the folder under it if it was opened on one of its apps. */
     fun dismiss(): Boolean {
+        val any = close()
+        while (close()) Unit
+        return any
+    }
+
+    /** Back, or a tap outside: only what's on top closes; a menu opened in a folder goes back to the folder. */
+    fun back(): Boolean = close()
+
+    /**
+     * An open folder kept under a menu opened on one of its apps, with what it needs to close
+     * later; it's back on top when the menu closes.
+     */
+    private class Under(val overlay: View, val onClosed: (() -> Unit)?, val closedInto: (() -> Unit)?, val growCorner: Float, val focusBefore: View?)
+    private var under: Under? = null
+
+    private fun close(): Boolean {
         val overlay = current ?: return false
         current = null
         // The keyboard goes with the sheet that was typed into.
@@ -146,6 +163,15 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         }
         onClosed?.invoke()
         onClosed = null
+        under?.let { back ->
+            under = null
+            current = back.overlay
+            onClosed = back.onClosed
+            closedInto = back.closedInto
+            growCorner = back.growCorner
+            focusBefore = back.focusBefore
+            setUnderlyingFocusable(false)
+        }
         return true
     }
 
@@ -237,7 +263,9 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         // takes the held thing off the screen with it.
         val liftedPicture = lifted?.let(PickUp::picture)
         val liftedInWindow = lifted?.let { rectIn(it, null) }
-        show(card, scrimAlpha = 0x66, fadeCard = lifted == null)
+        // Opened on an app in a folder, the folder stays open under it.
+        val inFolder = current?.findViewWithTag<View>(CARD)?.let(::growing) != null
+        show(card, scrimAlpha = 0x66, fadeCard = lifted == null, over = inFolder)
         if (lifted != null) {
             card.alpha = 0f
             card.animate().alpha(1f).setDuration(140).start()
@@ -400,7 +428,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             clipToOutline = true
             setTag(R.id.sheet, true)
             canDrag = { dy -> dy > 0 && scrollable?.canScrollVertically(-1) != true }
-            onSwipeDown = { dismiss() }
+            onSwipeDown = { back() }
         }
         card.addView(View(ctx).apply {
             background = Ui.rounded(ctx, p.textTertiary, Ui.RADIUS_PILL)
@@ -652,9 +680,18 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         return Triple(target.exactCenterX() - cx, target.exactCenterY() - cy, target.width().toFloat() / view.width.coerceAtLeast(1))
     }
 
-    private fun show(card: View, scrimAlpha: Int = 0, scrimColor: Int = scrimAlpha shl 24, fadeCard: Boolean = true) {
+    private fun show(card: View, scrimAlpha: Int = 0, scrimColor: Int = scrimAlpha shl 24, fadeCard: Boolean = true, over: Boolean = false) {
         // One overlay replacing another keeps what had the highlight before the first.
         if (current == null) focusBefore = root.findFocus()
+        val below = current
+        if (over && below != null) {
+            // Kept open under this one (a folder, under a menu on one of its apps).
+            under = Under(below, onClosed, closedInto, growCorner, focusBefore)
+            onClosed = null
+            closedInto = null
+            current = null
+            focusBefore = root.findFocus()
+        }
         if (current != null) {
             root.removeView(current)
             current = null
@@ -670,7 +707,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             alpha = 0f
             isClickable = true
             isFocusable = false
-            setOnClickListener { dismiss() }
+            setOnClickListener { back() }
             addView(card)
         }
         root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
