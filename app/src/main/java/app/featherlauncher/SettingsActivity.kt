@@ -402,24 +402,8 @@ class SettingsActivity : Activity() {
     }
 
     /** Asks before something that can't be undone, like leaving an editor with changes in it. */
-    internal fun confirm(title: String, message: String, action: String, keep: String, onConfirm: () -> Unit) {
-        val p = palette
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(TextView(this@SettingsActivity).apply {
-                text = message
-                style(TextStyle.Body, p.textSecondary)
-            })
-            addView(Components.pillButton(this@SettingsActivity, action, p.danger, p.onAccent) {
-                overlays.dismiss()
-                onConfirm()
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
-            addView(Components.pillButton(this@SettingsActivity, keep, p.surfaceHigh, p.text) { overlays.dismiss() },
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_S) })
-        }
-        overlays.showSheet(title, column)
-    }
+    internal fun confirm(title: String, message: String, action: String, keep: String, onConfirm: () -> Unit) =
+        overlays.confirm(title, message, action, keep, onConfirm = onConfirm)
 
     /** The main page: one row per area, each showing what it's set to, opening its own page. */
     private fun main(p: Palette) {
@@ -1089,22 +1073,10 @@ class SettingsActivity : Activity() {
             android.widget.Toast.makeText(this, "That isn't a Feather Launcher backup", android.widget.Toast.LENGTH_SHORT).show()
             return
         }
-        val p = palette
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(TextView(this@SettingsActivity).apply {
-                text = "Saved " + android.text.format.DateFormat.getMediumDateFormat(this@SettingsActivity).format(java.util.Date(saved)) +
-                    ". Your current home screen, categories and settings will be replaced, and the launcher will restart."
-                style(TextStyle.Body, p.textSecondary)
-                setLineSpacing(0f, 1.2f)
-            })
-            addView(Components.pillButton(this@SettingsActivity, "Restore", p.accent, p.onAccent) {
-                overlays.dismiss()
-                Backup.restore(this@SettingsActivity, backup)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
-        }
-        overlays.showSheet("Restore this backup?", column)
+        val date = android.text.format.DateFormat.getMediumDateFormat(this).format(java.util.Date(saved))
+        overlays.confirm("Restore this backup?",
+            "Saved $date. Your current home screen, categories and settings will be replaced, and the launcher will restart.",
+            "Restore", danger = false) { Backup.restore(this, backup) }
     }
 
     internal fun spacer() = View(this).apply {

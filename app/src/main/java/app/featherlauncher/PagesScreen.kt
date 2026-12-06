@@ -209,25 +209,15 @@ class PagesScreen(
     }
 
     private fun confirmDelete(tile: Tile) {
-        val column = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(TextView(activity).apply {
-                val position = grid.tiles.indexOf(tile)
-                val widgets = homeScreen.workspace.allPages().getOrNull(position)?.items.orEmpty().any { it.isWidget }
-                text = if (widgets) "Its apps will stay in the app list. Its widgets will be removed."
-                    else "Its apps will stay in the app list."
-                style(TextStyle.Body, p.textSecondary)
-            })
-            addView(Components.pillButton(activity, "Delete", p.danger, p.onAccent) {
-                overlays.dismiss()
-                val position = grid.tiles.indexOf(tile)
-                if (position < 0) return@pillButton
-                homeScreen.deletePage(position)
-                grid.remove(tile)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
+        val widgets = homeScreen.workspace.allPages().getOrNull(grid.tiles.indexOf(tile))?.items.orEmpty().any { it.isWidget }
+        overlays.confirm("Delete page?",
+            if (widgets) "Its apps will stay in the app list. Its widgets will be removed." else "Its apps will stay in the app list.",
+            "Delete") {
+            val position = grid.tiles.indexOf(tile)
+            if (position < 0) return@confirm
+            homeScreen.deletePage(position)
+            grid.remove(tile)
         }
-        overlays.showSheet("Delete page?", column)
     }
 
     /** With the keypad, held OK or Menu: what can be done to the page besides showing or hiding it. */

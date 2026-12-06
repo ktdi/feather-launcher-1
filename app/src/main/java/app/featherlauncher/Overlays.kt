@@ -436,6 +436,31 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         show(card, scrimAlpha = 0x80)
     }
 
+    /**
+     * Asks before doing something: [message], then [action] (red when it can't be undone, [danger])
+     * and [keep], which only closes the sheet. With no [keep], it's an explanation with one way on.
+     */
+    fun confirm(title: String, message: String, action: String, keep: String? = "Cancel", danger: Boolean = true, onConfirm: () -> Unit) {
+        val p = palette()
+        val ctx = root.context
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
+            addView(TextView(ctx).apply {
+                text = message
+                style(TextStyle.Body, p.textSecondary)
+                setLineSpacing(0f, 1.2f)
+            })
+            addView(Components.pillButton(ctx, action, if (danger) p.danger else p.accent, p.onAccent) {
+                dismiss()
+                onConfirm()
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
+            if (keep != null) addView(Components.pillButton(ctx, keep, p.surfaceHigh, p.text) { dismiss() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_S) })
+        }
+        showSheet(title, column)
+    }
+
     /** Like [showInput], but saving an empty field is allowed (it clears the value). */
     fun showInputAllowingEmpty(title: String, value: String, hint: String, saveOnClose: Boolean = false, onSave: (String) -> Unit) =
         showInput(title, value, hint, allowEmpty = true, saveOnClose = saveOnClose, onSave = onSave)

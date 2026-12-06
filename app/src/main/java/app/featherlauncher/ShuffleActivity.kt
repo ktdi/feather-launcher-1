@@ -728,23 +728,13 @@ class ShuffleActivity : Activity() {
     }
 
     /** Photo access is off and Android won't ask again: it's turned on in Feather's app info. */
-    private fun accessSheet() {
-        val p = palette
-        overlays.showSheet("Allow photo access", LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(TextView(this@ShuffleActivity).apply {
-                text = "To use an album, allow Feather to access your photos in its app info, under Permissions."
-                style(TextStyle.Body, p.textSecondary)
-            })
-            addView(Components.pillButton(this@ShuffleActivity, "Open app info", p.accent, p.onAccent) {
-                overlays.dismiss()
-                runCatching {
-                    startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
-                }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
-        })
-    }
+    private fun accessSheet() =
+        overlays.confirm("Allow photo access", "To use an album, allow Feather to access your photos in its app info, under Permissions.",
+            "Open app info", keep = null, danger = false) {
+            runCatching {
+                startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+            }
+        }
 
     private fun openPicker() {
         picking = true
