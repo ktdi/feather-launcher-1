@@ -20,7 +20,7 @@ class KeyboardPage(private val s: SettingsActivity) {
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(when {
             !enabled -> Components.row(s, p, 0, "Turn on Feather Keyboard", chevron = true, inset = Ui.SPACE_L) {
-                s.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                turnOn(s)
             }
             !selected -> Components.row(s, p, 0, "Use Feather Keyboard", chevron = true, inset = Ui.SPACE_L) { use() }
             else -> Components.row(s, p, 0, "Keyboard", "Feather Keyboard", chevron = true, inset = Ui.SPACE_L) {
@@ -130,12 +130,27 @@ class KeyboardPage(private val s: SettingsActivity) {
         content.addView(Components.footnote(s, p, "Feather Keyboard suggests these words as you type. Tap a word to remove it."))
     }
 
-    /** Switches to Feather Keyboard: straight away when Feather's accessibility service can, or with Android's list. */
     private fun use() {
-        val id = s.getSystemService(InputMethodManager::class.java).enabledInputMethodList.firstOrNull { it.packageName == s.packageName }?.id
-        val switched = id != null && LauncherService.running?.softKeyboardController?.switchToInputMethod(id) == true
-        if (!switched) s.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        use(s)
         s.root.postDelayed({ s.build() }, 300)
+    }
+
+    companion object {
+        /** Android's keyboard settings, where Feather Keyboard is turned on. */
+        fun turnOn(context: android.content.Context) =
+            context.startSafely(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), newTask = true)
+
+        /**
+         * Switches to Feather Keyboard: straight away when Feather's accessibility service can
+         * (true), or with Android's list of keyboards to pick it from.
+         */
+        fun use(context: android.content.Context): Boolean {
+            val imm = context.getSystemService(InputMethodManager::class.java)
+            val id = imm.enabledInputMethodList.firstOrNull { it.packageName == context.packageName }?.id
+            val switched = id != null && LauncherService.running?.softKeyboardController?.switchToInputMethod(id) == true
+            if (!switched) imm.showInputMethodPicker()
+            return switched
+        }
     }
 
     private fun forget() {

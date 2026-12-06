@@ -365,15 +365,9 @@ class OnboardingActivity : Activity() {
         })
         return setupPage("Feather Keyboard", "One keyboard for the keypad and the screen.", list,
             primary = when {
-                !enabled -> "Turn on Feather Keyboard" to {
-                    runCatching { startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-                    Unit
-                }
+                !enabled -> "Turn on Feather Keyboard" to { KeyboardPage.turnOn(this) }
                 !selected -> "Use Feather Keyboard" to {
-                    val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-                    val id = imm.enabledInputMethodList.firstOrNull { it.packageName == packageName }?.id
-                    val switched = id != null && LauncherService.running?.softKeyboardController?.switchToInputMethod(id) == true
-                    if (switched) show(step, animate = false) else imm.showInputMethodPicker()
+                    if (KeyboardPage.use(this)) show(step, animate = false)
                 }
                 else -> "Continue" to ::next
             },
