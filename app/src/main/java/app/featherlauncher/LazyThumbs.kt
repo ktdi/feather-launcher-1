@@ -66,7 +66,7 @@ class LazyThumbs(private val root: View, cacheBytes: Int) {
     private fun loadNearby() {
         val w = root.width
         val h = root.height
-        if (w == 0 || unloaded.isEmpty()) return
+        if (w == 0 || unloaded.isEmpty() || io.isShutdown) return
         val each = unloaded.iterator()
         while (each.hasNext()) {
             val tile = each.next()
