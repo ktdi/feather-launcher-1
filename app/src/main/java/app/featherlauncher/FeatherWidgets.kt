@@ -467,11 +467,7 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
         val place = info.place()
         val sunset = place?.let { Zmanim.sun(now, it, Zmanim.SUNRISE, false) }
         val second = Prefs(context).let { it.secondCalendar.format(now, sunset, it.hebrewInHebrew) }
-        val midnight = Calendar.getInstance().apply {
-            timeInMillis = now
-            add(Calendar.DAY_OF_YEAR, 1)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        val midnight = dayStart(now, plusDays = 1)
         val today = info.events(now, midnight, 20)
         // The days after, each under its name, as far as two weeks ahead.
         val later = info.events(midnight, midnight + 14 * DAY, 40).filter { it.begin >= midnight || it.allDay }
@@ -549,7 +545,7 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
         if (today.isEmpty()) events.addView(quiet("Nothing else today"))
         var day = -1L
         later.forEach { e ->
-            val start = dayOf(maxOf(e.begin, midnight))
+            val start = dayStart(maxOf(e.begin, midnight))
             if (start != day) {
                 day = start
                 events.addView(gapAbove(WidgetStyle.cardText(context, 12f, WidgetStyle.title, WidgetStyle.accent()).apply {
@@ -563,11 +559,6 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
     }
 
     /** Midnight at the start of [t]'s day. */
-    private fun dayOf(t: Long) = Calendar.getInstance().apply {
-        timeInMillis = t
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
     /** One event: a bar in its calendar's color, then its name over its time. */
     private fun event(e: ClockInfo.Event) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL

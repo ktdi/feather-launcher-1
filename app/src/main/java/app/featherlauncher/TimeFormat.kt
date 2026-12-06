@@ -49,3 +49,13 @@ object TimeFormat {
         h24 = null
     }
 }
+
+/** Midnight by the phone's clock at the start of the day [time] falls on, [plusDays] days later. */
+fun dayStart(time: Long, plusDays: Int = 0): Long = java.util.Calendar.getInstance().apply {
+    timeInMillis = time
+    add(java.util.Calendar.DAY_OF_YEAR, plusDays)
+    set(java.util.Calendar.HOUR_OF_DAY, 0)
+    set(java.util.Calendar.MINUTE, 0)
+    set(java.util.Calendar.SECOND, 0)
+    set(java.util.Calendar.MILLISECOND, 0)
+}.timeInMillis
