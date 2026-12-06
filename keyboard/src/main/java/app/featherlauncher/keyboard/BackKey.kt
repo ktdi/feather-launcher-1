@@ -3,8 +3,6 @@ package app.featherlauncher.keyboard
 import android.annotation.TargetApi
 import android.app.Dialog
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.window.BackEvent
 import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedCallback
@@ -21,18 +19,15 @@ import android.window.OnBackInvokedDispatcher
 class BackKey(private val onDelete: () -> Unit) {
     private var dispatcher: OnBackInvokedDispatcher? = null
     private var callback: OnBackInvokedCallback? = null
-    private val handler = Handler(Looper.getMainLooper())
     /** Back is down: the callback stays until it's let go, or letting go would go back. */
     private var down = false
     /** Whether Back should be taken, as last asked: let go of, the callback goes if it shouldn't. */
     private var wanted = false
     private var held = false
-    private val repeat: Runnable = object : Runnable {
-        override fun run() {
-            held = true
-            onDelete()
-            handler.postDelayed(this, REPEAT_MS)
-        }
+    private val repeat = HeldRepeat {
+        held = true
+        onDelete()
+        true
     }
 
     /** Takes Back in [window] while [take] is true. */
@@ -51,7 +46,7 @@ class BackKey(private val onDelete: () -> Unit) {
             override fun onBackStarted(backEvent: BackEvent) {
                 down = true
                 held = false
-                handler.postDelayed(repeat, HOLD_MS)
+                repeat.start()
             }
 
             override fun onBackCancelled() = released()
@@ -76,7 +71,7 @@ class BackKey(private val onDelete: () -> Unit) {
     }
 
     private fun stop() {
-        handler.removeCallbacks(repeat)
+        repeat.stop()
         down = false
         held = false
     }
@@ -87,10 +82,5 @@ class BackKey(private val onDelete: () -> Unit) {
         callback?.let { dispatcher?.unregisterOnBackInvokedCallback(it) }
         callback = null
         dispatcher = null
-    }
-
-    companion object {
-        const val HOLD_MS = 500L
-        const val REPEAT_MS = 50L
     }
 }

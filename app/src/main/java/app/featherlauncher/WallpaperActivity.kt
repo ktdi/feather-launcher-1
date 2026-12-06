@@ -10,32 +10,22 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.Shader
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.ext.SdkExtensions
 import android.os.Handler
 import android.os.Looper
-import android.provider.MediaStore
-import android.util.LruCache
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 import kotlin.math.max
 
@@ -46,31 +36,11 @@ import kotlin.math.max
  * religious); then colors. Whatever is picked opens full screen on its own,
  * can be dragged into place, and is set for the home screen, the lock screen or both.
  */
-class WallpaperActivity : Activity() {
-    private lateinit var palette: Palette
-    private lateinit var root: FrameLayout
-    private lateinit var overlays: Overlays
+class WallpaperActivity : ScrollingPage() {
     private val io = Executors.newFixedThreadPool(3)
-    /**
-     * Thumbnails load on their own, many at once, so the first rows fill in quickly and nothing
-     * waits behind them; behind what's on screen, so scrolling stays smooth while they do.
-     */
-    private val thumbIo = Executors.newFixedThreadPool(8) { work ->
-        Thread { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); work.run() }
-    }
     private val main = Handler(Looper.getMainLooper())
-    /** Thumbnails already loaded, up to 16 MB of them. */
-    private val thumbs = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
-    private var insets = Rect()
-    /** Tiles waiting for their pictures, by address; each is read once, however many tiles want it. */
-    private val waiting = HashMap<String, MutableList<ImageView>>()
-    /** Tiles not near the screen yet; their pictures are read as they come near ([loadNearby]). */
-    private val unloaded = ArrayList<Pair<ImageView, String>>()
-    private val spot = IntArray(2)
-
-    private var scroll: android.widget.ScrollView? = null
+    /** The gallery's pictures, up to 16 MB of them. */
+    private lateinit var thumbs: LazyThumbs
     /** The preview on top of the page, if one is open. */
     private var preview: Preview? = null
     /** Showing the wallpapers to choose from, not the Wallpaper page. */
@@ -80,32 +50,7 @@ class WallpaperActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
-        val prefs = Prefs(this)
-        palette = Palette.feather(this, prefs.themeMode)
-        root = FrameLayout(this).apply { setBackgroundColor(palette.surface) }
-        overlays = Overlays(root) { palette }
-        setContentView(root)
-        window.insetsController?.setSystemBarsAppearance(
-            if (palette.dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-        )
-        root.setOnApplyWindowInsetsListener { _, windowInsets ->
-            val bars = windowInsets.getInsets(WindowInsets.Type.systemBars())
-            val next = Rect(bars.left, bars.top, bars.right, bars.bottom)
-            if (next != insets) {
-                insets = next
-                overlays.insets = insets
-                build()
-            }
-            windowInsets
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
-        root.viewTreeObserver.addOnScrollChangedListener { loadNearby() }
-        root.viewTreeObserver.addOnGlobalLayoutListener { loadNearby() }
-        // The insets usually come first and build the page; built here only if they didn't, so it's built once.
-        root.post { if (scroll == null) build() }
+        thumbs = LazyThumbs(root, 16 * 1024 * 1024)
     }
 
     // Back from another wallpaper app, the current wallpaper may have changed.
@@ -116,11 +61,11 @@ class WallpaperActivity : Activity() {
 
     override fun onDestroy() {
         io.shutdownNow()
-        thumbIo.shutdownNow()
+        thumbs.close()
         super.onDestroy()
     }
 
-    private fun back() {
+    override fun back() {
         when {
             overlays.dismiss() -> Unit
             preview != null -> closePreview()
@@ -129,40 +74,12 @@ class WallpaperActivity : Activity() {
         }
     }
 
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        LastInput.key(event)
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) back()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
-    }
-
     // region Page
 
-    private fun build() {
-        val p = palette
-        val scrollY = scroll?.scrollY ?: 0
-        root.removeAllViews()
-        unloaded.clear()
+    override fun build() {
+        thumbs.clear()
         currentBlock = null
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val header = header(p)
-        page.addView(header)
-        val tint = Ui.scrollTint(header, p.surface, p.surfaceScrolled)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(Ui.SPACE_S), 0, insets.bottom + dp(Ui.SPACE_XL))
-            if (choosing) gallery(this) else wallpaperPage(this)
-        }
-        scroll = android.widget.ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            addView(content)
-            setOnScrollChangeListener { _, _, y, _, _ -> tint(y > 0) }
-            post { scrollTo(0, scrollY) }
-        }
-        page.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        showScrolling(header(palette)) { if (choosing) gallery(it) else wallpaperPage(it) }
         preview?.let { root.addView(it.view) }
     }
 
@@ -176,7 +93,6 @@ class WallpaperActivity : Activity() {
      */
     private fun wallpaperPage(content: LinearLayout) {
         val p = palette
-        val prefs = Prefs(this)
         fun spaced(view: View, top: Int = Ui.SPACE_M) = view.apply {
             (layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = dp(top)
         }
@@ -350,13 +266,13 @@ class WallpaperActivity : Activity() {
     /** The top cards at full size, a row that scrolls sideways rather than squeezing them. */
     private fun featuredRow(): View = LinearLayout(this).apply {
         orientation = LinearLayout.HORIZONTAL
-        val on = Prefs(this@WallpaperActivity).weatherWallpaper
+        val on = prefs.weatherWallpaper
         listOf(
             captioned(weatherCard(), "Weather", if (on) "In use" else "Home and lock screens"),
             captioned(card("Your photo") { pickPhoto() }.apply {
                 addView(centeredIcon(R.drawable.ic_photo), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             }, "Your photo", "From the phone"),
-            captioned(shuffleCard(), "Photo Shuffle", if (Prefs(this@WallpaperActivity).shuffleOn) "In use" else "Changes photos automatically"),
+            captioned(shuffleCard(), "Photo Shuffle", if (prefs.shuffleOn) "In use" else "Changes photos automatically"),
         ).forEachIndexed { i, v ->
             addView(v, LinearLayout.LayoutParams(dp(FEATURED_WIDTH), ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (i > 0) marginStart = dp(Ui.SPACE_M) })
         }
@@ -450,7 +366,6 @@ class WallpaperActivity : Activity() {
                 style(TextStyle.Label, palette.textSecondary)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            val prefs = Prefs(this@WallpaperActivity)
             val inUse = prefs.shuffleOn && prefs.shuffleCollection == name
             addView(Components.pillButton(this@WallpaperActivity, if (inUse) "Shuffling" else "Shuffle",
                 if (inUse) palette.accentSurface else palette.surfaceHigh, palette.text) {
@@ -476,8 +391,7 @@ class WallpaperActivity : Activity() {
                 contentDescription = name
                 // Just big enough for the tile, so each is a few kilobytes.
                 val url = "https://picsum.photos/id/$id/${dp(TILE_WIDTH)}/${tall(TILE_WIDTH)}"
-                setTag(R.id.wallpaper_thumb, id)
-                thumbs.get(url)?.let(::setImageBitmap) ?: unloaded.add(this to url)
+                thumbs.show(this, url) { thumbnail(id, url) }
                 setOnClickListener { openPhoto(id, name) }
             }
         }))
@@ -519,24 +433,9 @@ class WallpaperActivity : Activity() {
     private fun pickPhoto() {
         // Some phones have had their file picker taken out.
         @Suppress("DEPRECATION")
-        runCatching { startActivityForResult(photoPicker(many = false), REQUEST_PHOTO) }
+        runCatching { startActivityForResult(Pictures.picker(many = false), REQUEST_PHOTO) }
             .onFailure { toast(NO_PICKER) }
     }
-
-    /**
-     * The system's photo picker, which needs no permission and shows only what's chosen to the
-     * app. Android 11 and 12 get it from a system update; phones without it choose photos with
-     * the phone's file picker, which works the same way.
-     */
-    private fun photoPicker(many: Boolean): Intent =
-        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2) {
-            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply {
-                if (many) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
-            }
-        } else {
-            Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
-                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many)
-        }
 
     @Deprecated("Platform Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -565,7 +464,7 @@ class WallpaperActivity : Activity() {
         val (w, h) = targetSize()
         // Picsum resizes and crops on its side; a little wider than the screen leaves room to move it.
         val width = (w * 1.3f).toInt()
-        loadInto(collection) { download("https://picsum.photos/id/$id/$width/$h") }
+        loadInto(collection) { Pictures.download("https://picsum.photos/id/$id/$width/$h") }
     }
 
     /** Shows the preview right away with a loading note, then the picture once [load] returns it. */
@@ -963,56 +862,17 @@ class WallpaperActivity : Activity() {
             })
         }
 
-    /** Reads the pictures of tiles within a screen of what's showing, across and down. */
-    private fun loadNearby() {
-        val w = root.width
-        val h = root.height
-        if (w == 0) return
-        val each = unloaded.iterator()
-        while (each.hasNext()) {
-            val (tile, url) = each.next()
-            if (!tile.isAttachedToWindow || tile.width == 0) continue
-            tile.getLocationInWindow(spot)
-            if (spot[0] + tile.width < -w || spot[0] > 2 * w || spot[1] + tile.height < -h || spot[1] > 2 * h) continue
-            each.remove()
-            load(tile, url)
-        }
-    }
-
-    private fun load(tile: ImageView, url: String) {
-        thumbs.get(url)?.let { return tile.setImageBitmap(it) }
-        waiting[url]?.let { it += tile; return }
-        waiting[url] = mutableListOf(tile)
-        val id = tile.getTag(R.id.wallpaper_thumb) as Int
-        thumbIo.execute {
-            val bitmap = thumbnail(id, url)
-            main.post {
-                if (bitmap != null) thumbs.put(url, bitmap)
-                waiting.remove(url)?.forEach { it.setImageBitmap(bitmap) }
-            }
-        }
-    }
-
     /** A tile's picture, kept on the phone after the first time so the page opens with them already there. */
     private fun thumbnail(id: Int, url: String): Bitmap? {
         val file = java.io.File(cacheDir, "wallpaper-thumbs/$id-${dp(TILE_WIDTH)}x${tall(TILE_WIDTH)}.jpg")
         if (file.exists()) BitmapFactory.decodeFile(file.path)?.let { return it }
-        val bytes = runCatching { open(url).inputStream.use { it.readBytes() } }.getOrNull() ?: return null
+        val bytes = runCatching { Pictures.connect(url).inputStream.use { it.readBytes() } }.getOrNull() ?: return null
         runCatching {
             file.parentFile?.mkdirs()
             file.writeBytes(bytes)
         }
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }
-
-    private fun download(url: String): Bitmap? = runCatching { open(url).inputStream.use(BitmapFactory::decodeStream) }.getOrNull()
-
-    private fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
-        connectTimeout = 10_000
-        readTimeout = 15_000
-        instanceFollowRedirects = true
-    }
-
 
     // endregion
 

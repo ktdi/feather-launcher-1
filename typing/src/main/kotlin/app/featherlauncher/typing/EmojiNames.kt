@@ -24,7 +24,7 @@ class EmojiNames(text: String, blocked: Blocklist = Blocklist.EMPTY) {
             val words = phrases.drop(1).flatMap(::split)
             entries += Entry(emoji, name, words)
             // A word suggests the emoji when it's the whole name ("pizza") or one of its keywords.
-            val keys = (if (name.size == 1) name else emptyList()) + phrases.drop(1).filter { ' ' !in it }.map(::fold)
+            val keys = (if (name.size == 1) name else emptyList()) + phrases.drop(1).filter { ' ' !in it }.map(Letters::key)
             for (k in keys.distinct()) byWord.getOrPut(k) { ArrayList() } += emoji
         }
     }
@@ -32,7 +32,7 @@ class EmojiNames(text: String, blocked: Blocklist = Blocklist.EMPTY) {
     val isEmpty get() = entries.isEmpty()
 
     /** The emoji for [word] typed on its own ("heart" ❤️), or null. */
-    fun forWord(word: String): String? = if (word.length < 2) null else byWord[fold(word)]?.firstOrNull()
+    fun forWord(word: String): String? = if (word.length < 2) null else byWord[Letters.key(word)]?.firstOrNull()
 
     /**
      * Emoji whose names match [query]: every word of it starts a word of the name or keywords.
@@ -48,7 +48,6 @@ class EmojiNames(text: String, blocked: Blocklist = Blocklist.EMPTY) {
     }
 
     private companion object {
-        fun fold(word: String) = buildString { for (c in word) if (!Letters.isJoiner(c)) append(Letters.fold(c)) }
-        fun split(text: String) = text.split(' ', '-', ',', ':').filter { it.isNotBlank() }.map(::fold)
+        fun split(text: String) = text.split(' ', '-', ',', ':').filter { it.isNotBlank() }.map(Letters::key)
     }
 }

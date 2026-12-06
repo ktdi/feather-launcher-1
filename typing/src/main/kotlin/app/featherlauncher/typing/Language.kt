@@ -99,6 +99,12 @@ object Letters {
     /** Characters a word can have inside it that are skipped when matching keys: don't, e-mail, ג'ירפה. */
     fun isJoiner(c: Char) = c == '\'' || c == '-' || c == '’' || c == '"' || c == '״' || c == '׳'
 
+    /** Whether [c] can be part of a word: a letter or a [joiner][isJoiner]. */
+    fun inWord(c: Char) = c.isLetter() || isJoiner(c)
+
+    /** [word] in the form words are compared and looked up in: [folded][fold] letters, without joiners. */
+    fun key(word: String) = buildString(word.length) { for (c in word) if (!isJoiner(c)) append(fold(c)) }
+
     fun isHebrew(c: Char) = c in 'א'..'ת'
 
     /**

@@ -18,8 +18,6 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -341,8 +339,7 @@ object Shuffle {
             ExifInterface.ORIENTATION_TRANSPOSE, ExifInterface.ORIENTATION_TRANSVERSE)
         val width = if (turned) bounds.outHeight else bounds.outWidth
         val height = if (turned) bounds.outWidth else bounds.outHeight
-        var sample = 1
-        while (width / (sample * 2) >= w && height / (sample * 2) >= h) sample *= 2
+        val sample = Pictures.sample(width, height, w, h)
         val bitmap = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
         } ?: return null
@@ -367,9 +364,7 @@ object Shuffle {
     private fun set(context: Context, file: File, w: Int, h: Int) {
         val manager = WallpaperManager.getInstance(context)
         val flags = WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        if (bounds.outWidth == w && bounds.outHeight == h) {
+        if (Pictures.size(file) == w to h) {
             file.inputStream().use { manager.setStream(it, null, true, flags) }
         } else {
             val picture = BitmapFactory.decodeFile(file.path)?.let { crop(it, w, h) } ?: error("Can't read ${file.name}")
@@ -384,16 +379,9 @@ object Shuffle {
         if (file.exists()) return file
         val part = File(file.path + ".part")
         return runCatching {
-            (URL("https://picsum.photos/id/$id/$w/$h").openConnection() as HttpURLConnection).run {
-                connectTimeout = 10_000
-                readTimeout = 20_000
-                instanceFollowRedirects = true
-                inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
-            }
+            Pictures.connect("https://picsum.photos/id/$id/$w/$h").inputStream.use { input -> part.outputStream().use { input.copyTo(it) } }
             // A filter's or a hotspot's page in place of the photo isn't kept.
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(part.path, bounds)
-            check(bounds.outWidth > 0)
+            check(Pictures.size(part).first > 0)
             check(part.renameTo(file))
             file
         }.getOrElse { part.delete(); null }

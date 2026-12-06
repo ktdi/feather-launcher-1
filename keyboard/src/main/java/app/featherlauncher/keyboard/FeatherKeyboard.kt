@@ -212,10 +212,9 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         bar.colors = colors
         touch.colors = colors
         // Sized to the screen, so a small flip phone keeps most of the screen for the app.
-        val density = resources.displayMetrics.density
         val screen = resources.displayMetrics.heightPixels
-        bar.barHeight = (screen * 0.06f).roundToInt().coerceIn((30 * density).roundToInt(), (40 * density).roundToInt())
-        touch.rowHeight = ((screen * 0.40f - bar.barHeight) / 4).roundToInt().coerceIn((34 * density).roundToInt(), (50 * density).roundToInt())
+        bar.barHeight = (screen * 0.06f).roundToInt().coerceIn(dp(30f).roundToInt(), dp(40f).roundToInt())
+        touch.rowHeight = ((screen * 0.40f - bar.barHeight) / 4).roundToInt().coerceIn(dp(34f).roundToInt(), dp(50f).roundToInt())
         val keys = keysOnScreen()
         touch.visibility = if (keys && !emojiShown) View.VISIBLE else View.GONE
         emoji?.let {
@@ -295,8 +294,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
             if (composer.isEmpty) showBar() else showWord()
             return
         }
-        val languages = settings.languages
-        val next = languages.getOrElse((languages.indexOf(language) + 1) % languages.size.coerceAtLeast(1)) { language }
+        val next = languageAfter()
         if (next == language) {
             // Back from capitals in the only language.
             setShift(TouchKeyboardView.Shift.OFF)
@@ -319,11 +317,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         // with the keypad, terminals): its keys are left to it, as they come.
         typing = info.inputType != InputType.TYPE_NULL
         cursor = info.initialSelEnd
-        cancelTap()
-        composer.clear()
-        nextWords = emptyList()
-        lastCorrection = null
-        autoSpace = false
+        dropWord()
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
         numbersOnly = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
@@ -370,7 +364,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        main.removeCallbacks(backRepeat)
+        backRepeat.stop()
         endVoice()
         finishTap()
         finishWord()
@@ -402,11 +396,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         cursor = newSelEnd
         if (!composer.isEmpty && (newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
-            cancelTap()
-            composer.clear()
-            nextWords = emptyList()
-            lastCorrection = null
-            autoSpace = false
+            dropWord()
             currentInputConnection?.finishComposingText()
         }
         // The cursor at the end of a word (deleted back to it, or put there): the word is taken
@@ -423,6 +413,15 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
             if (nextWords.isEmpty() && newSelStart == newSelEnd) offerNext()
         }
         showBar()
+    }
+
+    /** Forgets the word being typed and what was offered after the last one, as the text box changed under it. */
+    private fun dropWord() {
+        cancelTap()
+        composer.clear()
+        nextWords = emptyList()
+        lastCorrection = null
+        autoSpace = false
     }
 
     /** Shift turns on by itself at the start of a sentence, as on other keyboards. */
@@ -456,11 +455,14 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         nextWords = emptyList()
         lastCorrection = null
         composer.before = wordsBefore()
-        composer.caps = when (shift) {
-            TouchKeyboardView.Shift.LOCK -> Composer.Caps.ALL
-            TouchKeyboardView.Shift.ONCE -> Composer.Caps.FIRST
-            TouchKeyboardView.Shift.OFF -> Composer.Caps.NONE
-        }
+        composer.caps = shiftCaps()
+    }
+
+    /** The capitals Shift gives a word: all of it locked, the first letter once. */
+    private fun shiftCaps() = when (shift) {
+        TouchKeyboardView.Shift.LOCK -> Composer.Caps.ALL
+        TouchKeyboardView.Shift.ONCE -> Composer.Caps.FIRST
+        TouchKeyboardView.Shift.OFF -> Composer.Caps.NONE
     }
 
     /**
@@ -475,7 +477,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
             while (i > 0 && (text[i - 1] == ' ' || text[i - 1] in ",;:\"“”()")) i--
             if (i == 0 || text[i - 1] in ".?!\n") { out.add(0, Ngrams.START); break }
             var start = i
-            while (start > 0 && (text[start - 1].isLetter() || Letters.isJoiner(text[start - 1]))) start--
+            while (start > 0 && Letters.inWord(text[start - 1])) start--
             if (start == i) break
             out.add(0, text.substring(start, i))
             end = start
@@ -495,11 +497,8 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         .take(6)
 
     /** The next words as the bar shows them and they go in: with a capital where Shift is on. */
-    private fun shownNext(): List<String> = when {
-        !language.cased || shift == TouchKeyboardView.Shift.OFF -> nextWords
-        shift == TouchKeyboardView.Shift.LOCK -> nextWords.map { it.uppercase() }
-        else -> nextWords.map { w -> if (w.none { it.isUpperCase() }) w.replaceFirstChar { it.uppercaseChar() } else w }
-    }
+    private fun shownNext(): List<String> =
+        if (!language.cased) nextWords else nextWords.map { Composer.applyCaps(it, shiftCaps()) }
 
     /** Offers what usually comes next, after a word is finished or where a sentence starts. */
     private fun offerNext() {
@@ -508,23 +507,22 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
 
     private fun addToWord(slot: Slot) {
         // A letter after a swiped word starts the next word, with a space, as on Gboard.
-        if (composer.isSwiped) {
-            val ic = currentInputConnection
-            ic?.beginBatchEdit()
+        val ic = if (composer.isSwiped) currentInputConnection else null
+        ic?.beginBatchEdit()
+        if (ic != null) {
             finishWord()
-            ic?.commitText(" ", 1)
-            startWord()
-            composer.add(slot)
-            if (shift == TouchKeyboardView.Shift.ONCE) setShift(TouchKeyboardView.Shift.OFF)
-            showWord()
-            ic?.endBatchEdit()
-            return
+            ic.commitText(" ", 1)
         }
         startWord()
         composer.add(slot)
-        // Shift once is for one letter.
-        if (shift == TouchKeyboardView.Shift.ONCE) setShift(TouchKeyboardView.Shift.OFF)
+        shiftUsed()
         showWord()
+        ic?.endBatchEdit()
+    }
+
+    /** Shift once is for one letter (or word, swiped): it goes off once that's typed. */
+    private fun shiftUsed() {
+        if (shift == TouchKeyboardView.Shift.ONCE) setShift(TouchKeyboardView.Shift.OFF)
     }
 
     private fun showWord() {
@@ -532,6 +530,15 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         if (composer.isEmpty) ic.setComposingText("", 1) else ic.setComposingText(composer.text(), 1)
         autoSpace = false
         showBar()
+    }
+
+    /**
+     * Whether a word put in now needs a space before it: right after a word or a mark, but not
+     * after a space or an opening bracket, quote, @ or #.
+     */
+    private fun needsSpace(): Boolean {
+        val before = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString().orEmpty()
+        return before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in "([{\"“'‘/@#-"
     }
 
     /** When Space last put in a space, for two in a row. */
@@ -571,22 +578,18 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         // Two spaces after a word: a period and a space, as on other keyboards. Not on the
         // number keys, where 0 is space and is pressed twice for other things.
         val now = android.os.SystemClock.uptimeMillis()
-        if (composer.isEmpty && keysOnScreen() && !plain && (autoSpace || now - lastSpace < DOUBLE_SPACE_MS)) {
-            val before = ic?.getTextBeforeCursor(2, 0)?.toString().orEmpty()
-            if (before.length == 2 && before[1] == ' ' && (before[0].isLetterOrDigit() || before[0] in ")\"'”’")) {
-                ic?.deleteSurroundingText(1, 0)
-                ic?.commitText(". ", 1)
-                lastSpace = 0
-                autoSpace = false
-                offerNext()
-                updateShift()
-                showBar()
-                return
-            }
+        val before = ic?.getTextBeforeCursor(2, 0)?.toString().orEmpty()
+        val period = composer.isEmpty && keysOnScreen() && !plain && (autoSpace || now - lastSpace < DOUBLE_SPACE_MS) &&
+            before.length == 2 && before[1] == ' ' && (before[0].isLetterOrDigit() || before[0] in ")\"'”’")
+        if (period) {
+            ic?.deleteSurroundingText(1, 0)
+            ic?.commitText(". ", 1)
+            lastSpace = 0
+        } else {
+            finishWord()
+            ic?.commitText(" ", 1)
+            lastSpace = now
         }
-        val word = finishWord()
-        ic?.commitText(" ", 1)
-        lastSpace = now
         autoSpace = false
         offerNext()
         updateShift()
@@ -674,10 +677,10 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         if (plain || !composer.isEmpty || at < 0) return false
         val ic = currentInputConnection ?: return false
         val after = ic.getTextAfterCursor(1, 0)?.toString().orEmpty()
-        if (after.isNotEmpty() && (after[0].isLetter() || Letters.isJoiner(after[0]))) return false
+        if (after.isNotEmpty() && Letters.inWord(after[0])) return false
         val text = ic.getTextBeforeCursor(64, 0)?.toString().orEmpty()
         var start = text.length
-        while (start > 0 && (text[start - 1].isLetter() || Letters.isJoiner(text[start - 1]))) start--
+        while (start > 0 && Letters.inWord(text[start - 1])) start--
         val word = text.substring(start)
         if (word.isEmpty() || word.length > 32 || !word[0].isLetter() || at < word.length) return false
         composer.before = wordsBefore(text.substring(0, start))
@@ -704,11 +707,17 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
     }
 
     private fun nextLanguage() {
-        val languages = settings.languages
-        if (languages.size < 2) return
+        val next = languageAfter()
+        if (next == language) return
         finishTap()
         finishWord()
-        setLanguage(languages[(languages.indexOf(language) + 1) % languages.size])
+        setLanguage(next)
+    }
+
+    /** The language after this one among those turned on, round again to the first; this one when it's the only one. */
+    private fun languageAfter(): Language {
+        val languages = settings.languages
+        return languages.getOrElse((languages.indexOf(language) + 1) % languages.size.coerceAtLeast(1)) { language }
     }
 
     private fun setLanguage(next: Language) {
@@ -750,8 +759,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
                     used += keyCode
                     delete()
                     // Timed here: the M5's Back doesn't repeat while it's held.
-                    main.removeCallbacks(backRepeat)
-                    main.postDelayed(backRepeat, BackKey.HOLD_MS)
+                    backRepeat.start()
                 }
                 if (keyCode in used) return true
             }
@@ -795,13 +803,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
                 val isWord = !composer.isEmpty && !composer.isSymbols
                 val word = finishWord()
                 // A word chosen with OK gets its space, as one chosen from the bar does.
-                if (isWord && word != null) {
-                    currentInputConnection?.commitText(" ", 1)
-                    autoSpace = true
-                    offerNext()
-                    showBar()
-                }
-                updateShift()
+                if (isWord && word != null) spaceAfterChosen() else updateShift()
                 used += keyCode
                 return true
             }
@@ -834,17 +836,15 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         return true
     }
 
-    /** Back held while it deletes: another letter every [BackKey.REPEAT_MS] until it's let go. */
-    private val backRepeat: Runnable = object : Runnable {
-        override fun run() {
-            if (KeyEvent.KEYCODE_BACK !in used || !backDeletes()) return
-            delete()
-            main.postDelayed(this, BackKey.REPEAT_MS)
-        }
+    /** Back held while it deletes: it keeps deleting until it's let go or nothing's left. */
+    private val backRepeat = HeldRepeat {
+        val more = KeyEvent.KEYCODE_BACK in used && backDeletes()
+        if (more) delete()
+        more
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) main.removeCallbacks(backRepeat)
+        if (keyCode == KeyEvent.KEYCODE_BACK) backRepeat.stop()
         if (used.remove(keyCode)) return true
         if (!tracked.remove(keyCode)) return super.onKeyUp(keyCode, event)
         if (held.remove(keyCode)) return true
@@ -993,12 +993,11 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         main.removeCallbacks(tapDone)
         tapKey = -1
         if (tapComposing) {
-            val ic = currentInputConnection
-            ic?.finishComposingText()
-            if (autoSpace) autoSpace = false
+            currentInputConnection?.finishComposingText()
+            autoSpace = false
             updateShift()
-        } else if (shift == TouchKeyboardView.Shift.ONCE) {
-            setShift(TouchKeyboardView.Shift.OFF)
+        } else {
+            shiftUsed()
         }
         showBar()
     }
@@ -1015,31 +1014,27 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
     override fun onLetter(c: Char, near: List<Pair<Char, Int>>) {
         if (typeInSearch(c.toString())) return
         endVoice()
-        cancelTapIfComposing()
+        finishTap()
         if (plain) {
             currentInputConnection?.commitText(c.toString(), 1)
-            if (shift == TouchKeyboardView.Shift.ONCE) setShift(TouchKeyboardView.Shift.OFF)
+            shiftUsed()
             if (emailBox) showBar()
             return
         }
         addToWord(Slot.touch(c, near))
     }
 
-    private fun cancelTapIfComposing() {
-        if (tapKey != -1) finishTap()
-    }
-
     override fun onText(text: String) {
         if (typeInSearch(text)) return
         endVoice()
-        cancelTapIfComposing()
+        finishTap()
         typeText(text)
     }
 
     override fun onKey(kind: Key.Kind) {
         if (typeInSearch(null, kind)) return
         endVoice()
-        cancelTapIfComposing()
+        finishTap()
         when (kind) {
             Key.Kind.SHIFT -> setShift(when (shift) {
                 TouchKeyboardView.Shift.OFF -> TouchKeyboardView.Shift.ONCE
@@ -1064,19 +1059,18 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
     override fun onSwipe(x: FloatArray, y: FloatArray, keys: KeyPositions) {
         if (emojiSearch != null) return
         endVoice()
-        cancelTapIfComposing()
+        finishTap()
         if (plain) return
         val ic = currentInputConnection ?: return
         // One edit, so the text box reports the cursor once, after the new word is in.
         ic.beginBatchEdit()
         finishWord()
-        val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-        if (before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in "([{\"“'‘/@#-") ic.commitText(" ", 1)
+        if (needsSpace()) ic.commitText(" ", 1)
         startWord()
         val words = composer.predictor.glide(x, y, keys, composer.before)
         if (words.isNotEmpty()) {
             composer.swipe(words)
-            if (shift == TouchKeyboardView.Shift.ONCE) setShift(TouchKeyboardView.Shift.OFF)
+            shiftUsed()
             lastCorrection = null
             showWord()
         }
@@ -1128,10 +1122,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         p.forget(word)
         TypingData.changed()
         if (composer.isEmpty) offerNext() else composer.refresh()
-        voiceMessage = "Won't suggest “$word”"
-        main.removeCallbacks(clearVoiceMessage)
-        main.postDelayed(clearVoiceMessage, 2_000)
-        showBar()
+        showVoiceMessage("Won't suggest “$word”")
     }
 
     override fun onChoice(index: Int) {
@@ -1160,9 +1151,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
             val learnAs = nextWords.getOrNull(index) ?: return
             val word = shownNext().getOrNull(index) ?: learnAs
             val previous = wordsBefore().lastOrNull()?.takeIf { it != Ngrams.START }
-            // Right after a word or a mark with no space yet: the space goes in first.
-            val before = ic.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-            if (before.isNotEmpty() && !before.last().isWhitespace() && before.last() !in "([{\"“'‘/@#-") ic.commitText(" ", 1)
+            if (needsSpace()) ic.commitText(" ", 1)
             ic.commitText(word, 1)
             if (learning) {
                 composer.predictor.learn(learnAs, previous)
@@ -1170,8 +1159,15 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
             }
             lastWord = word
         }
-        // A word chosen from the bar gets its space, as on other keyboards.
-        ic.commitText(" ", 1)
+        spaceAfterChosen()
+    }
+
+    /**
+     * A word chosen (from the bar, or with OK) gets its space, as on other keyboards, and what
+     * usually comes next is offered. Punctuation typed next goes before the space ([autoSpace]).
+     */
+    private fun spaceAfterChosen() {
+        currentInputConnection?.commitText(" ", 1)
         autoSpace = true
         offerNext()
         updateShift()
@@ -1225,7 +1221,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
             kind == Key.Kind.ENTER -> return true.also { onTool(SuggestionBar.Tool.BACK) }
             else -> return false
         }
-        if (shift == TouchKeyboardView.Shift.ONCE) setShift(TouchKeyboardView.Shift.OFF)
+        shiftUsed()
         showBar()
         return true
     }
@@ -1234,12 +1230,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
     override fun onClip() {
         val text = clipboard.take() ?: return
         endVoice()
-        finishTap()
-        finishWord()
-        currentInputConnection?.commitText(text, 1)
-        nextWords = emptyList()
-        updateShift()
-        showBar()
+        typeText(text)
     }
 
     // endregion
@@ -1248,13 +1239,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
 
     override fun onEmoji(emoji: String) {
         endVoice()
-        finishTap()
-        finishWord()
-        currentInputConnection?.commitText(emoji, 1)
-        autoSpace = false
-        lastCorrection = null
-        nextWords = emptyList()
-        showBar()
+        typeText(emoji)
     }
 
     override fun onDelete() = delete()
@@ -1282,8 +1267,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
             return
         }
         nextWords = emptyList()
-        val before = currentInputConnection?.getTextBeforeCursor(1, 0)?.toString().orEmpty()
-        voicePrefix = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
+        voicePrefix = if (needsSpace()) " " else ""
         voice.start(when (language.code) { "he" -> "he-IL"; "en" -> "en-US"; else -> language.code }, language.englishName)
         showBar()
     }

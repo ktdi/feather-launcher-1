@@ -12,6 +12,7 @@ import app.featherlauncher.typing.Predictor
 import app.featherlauncher.typing.UserWords
 import java.io.File
 import java.io.FileInputStream
+import java.nio.ByteBuffer
 import java.nio.channels.FileChannel
 import java.util.concurrent.Executors
 
@@ -31,40 +32,36 @@ object TypingData {
     @Synchronized
     fun predictor(context: Context, language: Language): Predictor = predictors.getOrPut(language.code) {
         dir = File(context.applicationContext.filesDir, "keyboard").apply { mkdirs() }
-        val dictionary = runCatching {
-            // Stored uncompressed in the app, so it's mapped straight from the app's file.
-            context.assets.openFd("dict/${language.code}.dict").use { fd ->
-                FileInputStream(fd.fileDescriptor).channel.use { channel ->
-                    Dictionary(channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.length))
-                }
-            }
-        }.getOrNull()
+        val dictionary = mapAsset(context, "dict/${language.code}.dict")?.let(::Dictionary)
         val file = File(dir, "${language.code}.txt")
         val user = runCatching { UserWords.read(file.readText()) }.getOrElse { UserWords() }
-        val ngrams = runCatching {
-            context.assets.openFd("dict/${language.code}.ngrams").use { fd ->
-                FileInputStream(fd.fileDescriptor).channel.use { channel ->
-                    Ngrams(channel.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.length))
-                }
-            }
-        }.getOrNull()
+        val ngrams = mapAsset(context, "dict/${language.code}.ngrams")?.let(::Ngrams)
         withNames(Predictor(language, dictionary, user, blocklist(context))).apply {
             emoji = emojiNames(context, language)
             this.ngrams = ngrams
         }
     }
 
+    /** The app's file at [path], mapped in place rather than read: it's stored uncompressed for this. Null if it's missing. */
+    private fun mapAsset(context: Context, path: String): ByteBuffer? = runCatching {
+        context.assets.openFd(path).use { fd ->
+            FileInputStream(fd.fileDescriptor).channel.use { it.map(FileChannel.MapMode.READ_ONLY, fd.startOffset, fd.length) }
+        }
+    }.getOrNull()
+
+    private fun readAsset(context: Context, path: String): String = context.assets.open(path).bufferedReader().use { it.readText() }
+
     /** Emoji names for [language], to search and suggest by. Yiddish uses the Hebrew names. */
     fun emojiNames(context: Context, language: Language): EmojiNames? = runCatching {
         val code = if (language.code == "yi") "he" else language.code
-        EmojiNames(context.assets.open("emoji/$code.tsv").bufferedReader().use { it.readText() }, blocklist(context))
+        EmojiNames(readAsset(context, "emoji/$code.tsv"), blocklist(context))
     }.getOrNull()
 
     private var blocked: Blocklist? = null
 
     /** Words never suggested or learned, from the app's word lists. */
     private fun blocklist(context: Context): Blocklist = blocked ?: runCatching {
-        Blocklist(context.assets.open("dict/blocked.hashes").bufferedReader().use { it.readText() })
+        Blocklist(readAsset(context, "dict/blocked.hashes"))
     }.getOrDefault(Blocklist.EMPTY).also { blocked = it }
 
     /** Something learned or changed: saved a few seconds later, with whatever else changes meanwhile. */
@@ -142,15 +139,12 @@ object TypingData {
     @Volatile private var lastEmails: List<String> = emptyList()
 
     /** Email addresses to offer in an email box: the person's own (typed in email boxes before) first, then their contacts'. */
-    fun emails(context: Context): List<String> = (ownEmails(context) + contactEmails).distinctBy { it.lowercase() }
-
-    private fun ownEmails(context: Context): List<String> =
-        context.getSharedPreferences("keyboard", Context.MODE_PRIVATE).getString("emails", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+    fun emails(context: Context): List<String> = (KeyboardSettings(context).ownEmails + contactEmails).distinctBy { it.lowercase() }
 
     /** [email] was typed in an email box: offered first next time. */
     fun rememberEmail(context: Context, email: String) {
-        val list = (listOf(email) + ownEmails(context).filter { !it.equals(email, ignoreCase = true) }).take(MAX_EMAILS)
-        context.getSharedPreferences("keyboard", Context.MODE_PRIVATE).edit().putString("emails", list.joinToString("\n")).apply()
+        val settings = KeyboardSettings(context)
+        settings.ownEmails = (listOf(email) + settings.ownEmails.filter { !it.equals(email, ignoreCase = true) }).take(MAX_EMAILS)
         lastEmails = emails(context)
         synchronized(this) { for (p in predictors.values) p.emails = lastEmails }
     }

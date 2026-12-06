@@ -4,35 +4,24 @@ import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.ext.SdkExtensions
-import android.provider.MediaStore
-import android.util.LruCache
 import android.util.Size
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.widget.BaseAdapter
 import android.widget.FrameLayout
 import android.widget.GridView
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import java.io.File
-import java.net.URL
 import java.util.concurrent.Executors
 
 /**
@@ -41,28 +30,16 @@ import java.util.concurrent.Executors
  * and turning it on (Set wallpaper, top right) or off. While it's on, changes take effect
  * straight away. Photos are chosen in Feather's own picker, by album, with ticks.
  */
-class ShuffleActivity : Activity() {
-    private lateinit var palette: Palette
-    private lateinit var prefs: Prefs
-    private lateinit var root: FrameLayout
-    private lateinit var overlays: Overlays
-    private var insets = Rect()
-    private var scroll: ScrollView? = null
-
+class ShuffleActivity : ScrollingPage() {
     private val io = Executors.newFixedThreadPool(4) { work ->
         Thread { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND); work.run() }
     }
     private val main = Handler(Looper.getMainLooper())
-    /** Thumbnails already read, up to 24 MB of them. */
-    private val thumbs = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
-    /** Tiles not near the screen yet, with how to read their pictures; read as they come near. */
-    private val unloaded = ArrayList<Pair<ImageView, () -> Bitmap?>>()
+    /** The albums' and photos' pictures, up to 24 MB of them. */
+    private lateinit var thumbs: LazyThumbs
 
     /** How many photo tiles show before the one with how many more there are. */
     private var tileLimit = MAX_TILES
-    private val spot = IntArray(2)
 
     private var firstRead = true
     /** Photo Shuffle itself, the albums to choose from, or the selected photos. */
@@ -95,31 +72,7 @@ class ShuffleActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
-        prefs = Prefs(this)
-        palette = Palette.feather(this, prefs.themeMode)
-        root = FrameLayout(this).apply { setBackgroundColor(palette.surface) }
-        overlays = Overlays(root) { palette }
-        setContentView(root)
-        window.insetsController?.setSystemBarsAppearance(
-            if (palette.dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-        )
-        root.setOnApplyWindowInsetsListener { _, windowInsets ->
-            val bars = windowInsets.getInsets(WindowInsets.Type.systemBars())
-            val next = Rect(bars.left, bars.top, bars.right, bars.bottom)
-            if (next != insets) {
-                insets = next
-                overlays.insets = insets
-                build()
-            }
-            windowInsets
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
-        root.viewTreeObserver.addOnScrollChangedListener { loadNearby() }
-        root.viewTreeObserver.addOnGlobalLayoutListener { loadNearby() }
-        root.post { if (scroll == null && !picking) build() }
+        thumbs = LazyThumbs(root, 24 * 1024 * 1024)
         readAlbums()
     }
 
@@ -132,10 +85,11 @@ class ShuffleActivity : Activity() {
 
     override fun onDestroy() {
         io.shutdownNow()
+        thumbs.close()
         super.onDestroy()
     }
 
-    private fun back() {
+    override fun back() {
         when {
             overlays.dismiss() -> Unit
             picking -> {
@@ -157,15 +111,6 @@ class ShuffleActivity : Activity() {
             }
             else -> finish()
         }
-    }
-
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        LastInput.key(event)
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) back()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
     }
 
     /** Reads the albums and the photos of the one in use in the background, then shows them. */
@@ -205,31 +150,12 @@ class ShuffleActivity : Activity() {
 
     // region Page
 
-    private fun build() {
+    override fun build() {
         if (picking) return buildPicker()
-        val p = palette
-        val scrollY = scroll?.scrollY ?: 0
         // The keypad stays on the same item when the page is redrawn (say, once photos load).
         val focusKey = (root.findFocus() ?: focusPending)?.tag as? String
-        root.removeAllViews()
-        unloaded.clear()
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val header = header(p)
-        page.addView(header)
-        val tint = Ui.scrollTint(header, p.surface, p.surfaceScrolled)
-        val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(0, dp(Ui.SPACE_S), 0, insets.bottom + dp(Ui.SPACE_XL))
-        }
-        fill(content)
-        scroll = ScrollView(this).apply {
-            isVerticalScrollBarEnabled = false
-            addView(content)
-            setOnScrollChangeListener { _, _, y, _, _ -> tint(y > 0) }
-            post { scrollTo(0, scrollY) }
-        }
-        page.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(page, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        thumbs.clear()
+        showScrolling(header(palette), ::fill)
         val focus = focusNext ?: focusKey?.let { root.findViewWithTag<View>(it) }
         focusPending = focus
         focus?.post {
@@ -253,7 +179,7 @@ class ShuffleActivity : Activity() {
         Shuffle.Source.PHOTOS -> Shuffle.photos(this).map { file -> file.path to { fileThumb(file) } }
         Shuffle.Source.COLLECTION -> WallpaperActivity.collection(prefs.shuffleCollection!!).orEmpty().map { id ->
             val url = "https://picsum.photos/id/$id/${dp(TILE)}/${dp(TILE)}"
-            url to { urlThumb(url) }
+            url to { Pictures.download(url) }
         }
     }
 
@@ -442,9 +368,7 @@ class ShuffleActivity : Activity() {
                 clipToOutline = true
             }
             val key = a.cover.toString() + "@album"
-            thumbs.get(key)?.let(picture::setImageBitmap) ?: unloaded.add(picture to {
-                runCatching { contentResolver.loadThumbnail(a.cover, Size(dp(ALBUM), dp(ALBUM)), null) }.getOrNull()?.also { thumbs.put(key, it) }
-            })
+            thumbs.show(picture, key) { albumThumb(a.cover, ALBUM) }
             addView(picture, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             if (on) addView(tick(true), FrameLayout.LayoutParams(dp(28), dp(28), Gravity.BOTTOM or Gravity.END).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) })
         })
@@ -526,7 +450,7 @@ class ShuffleActivity : Activity() {
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = Ui.rounded(this@ShuffleActivity, p.surfaceHigh, Ui.RADIUS_S - 4)
                     clipToOutline = true
-                    thumbs.get(key)?.let(::setImageBitmap) ?: unloaded.add(this to { load()?.also { thumbs.put(key, it) } })
+                    thumbs.show(this, key, load)
                 }, LinearLayout.LayoutParams(dp(if (photos.size > 1) 20 else 40), dp(40)).apply { marginStart = dp(Ui.SPACE_XS) })
             }
             addView(ImageView(this@ShuffleActivity).apply {
@@ -555,7 +479,7 @@ class ShuffleActivity : Activity() {
                 elevation = dp(2 + i).toFloat()
                 if (photo != null) {
                     val (key, load) = photo
-                    thumbs.get(key)?.let(::setImageBitmap) ?: unloaded.add(this to { thumbs.get(key) ?: load()?.also { thumbs.put(key, it) } })
+                    thumbs.show(this, key, load)
                 } else if (slot == 0) {
                     // No photos yet: the shuffle sign on the front card.
                     scaleType = ImageView.ScaleType.CENTER
@@ -610,9 +534,7 @@ class ShuffleActivity : Activity() {
         val image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(p.surfaceHigh)
-            thumbs.get(key)?.let(::setImageBitmap) ?: unloaded.add(this to {
-                load()?.also { thumbs.put(key, it) }
-            })
+            thumbs.show(this, key, load)
         }
         return FrameLayout(this).apply {
             background = Ui.rounded(this@ShuffleActivity, p.surfaceHigh, TILE_RADIUS)
@@ -719,7 +641,7 @@ class ShuffleActivity : Activity() {
             albumsNext && !shouldShowRequestPermissionRationale(Shuffle.permissions().first()) -> accessSheet()
             add && Shuffle.canReadPhotos(this) -> openPicker()
             // Not allowed: the system's picker, which needs no access.
-            add -> @Suppress("DEPRECATION") runCatching { startActivityForResult(systemPicker(), REQUEST_ADD) }
+            add -> @Suppress("DEPRECATION") runCatching { startActivityForResult(Pictures.picker(many = true), REQUEST_ADD) }
                 .onFailure { toast(WallpaperActivity.NO_PICKER) }
         }
         readAlbums()
@@ -767,7 +689,7 @@ class ShuffleActivity : Activity() {
     private fun buildPicker() {
         val p = palette
         root.removeAllViews()
-        unloaded.clear()
+        thumbs.clear()
         scroll = null
         val action = Components.actionButton(this, p, addLabel()) {
             if (adding) return@actionButton
@@ -910,17 +832,6 @@ class ShuffleActivity : Activity() {
 
     // region Starting
 
-    /**
-     * The system's photo picker, for when Feather may not read the phone's photos: it needs no
-     * access. Android 11 and 12 get it from a system update; phones without it use the file picker.
-     */
-    private fun systemPicker(): Intent =
-        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2) {
-            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
-        } else {
-            Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        }
-
     @Deprecated("Platform Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
@@ -960,36 +871,12 @@ class ShuffleActivity : Activity() {
 
     // region Thumbnails
 
-    private fun albumThumb(uri: Uri): Bitmap? = runCatching {
-        contentResolver.loadThumbnail(uri, Size(dp(TILE), dp(TILE)), null)
+    /** The phone's own small copy of the photo at [uri], [size] dp across. */
+    private fun albumThumb(uri: Uri, size: Int = TILE): Bitmap? = runCatching {
+        contentResolver.loadThumbnail(uri, Size(dp(size), dp(size)), null)
     }.getOrNull()
 
-    private fun fileThumb(file: File): Bitmap? = runCatching {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= dp(TILE) && bounds.outHeight / (sample * 2) >= dp(TILE)) sample *= 2
-        BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
-    }.getOrNull()
-
-    private fun urlThumb(url: String): Bitmap? = runCatching {
-        URL(url).openStream().use { BitmapFactory.decodeStream(it) }
-    }.getOrNull()
-
-    /** Reads the pictures of tiles on or near the screen. */
-    private fun loadNearby() {
-        if (unloaded.isEmpty()) return
-        val height = root.height
-        val near = unloaded.filter { (tile, _) ->
-            tile.isAttachedToWindow && tile.getLocationOnScreen(spot).let { spot[1] < height * 2 && spot[1] > -height }
-        }
-        if (near.isEmpty()) return
-        unloaded.removeAll(near.toSet())
-        for ((tile, load) in near) io.execute {
-            val bitmap = load()
-            main.post { if (bitmap != null) tile.setImageBitmap(bitmap) }
-        }
-    }
+    private fun fileThumb(file: File): Bitmap? = Pictures.decodeSampled(file, dp(TILE), dp(TILE))
 
     // endregion
 

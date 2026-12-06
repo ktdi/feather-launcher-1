@@ -82,11 +82,16 @@ class Composer(var predictor: Predictor) {
     /** Takes up [word], already in the text, again as the word being typed, letter by letter. */
     fun resume(word: String) {
         clear()
+        spell(word)
+        if (slots.isNotEmpty()) update()
+    }
+
+    /** [word] as the letters typed, one by one. */
+    private fun spell(word: String) {
         for (c in word) {
             slots += Slot.letter(c)
             typed.append(c)
         }
-        if (slots.isNotEmpty()) update()
     }
 
     fun removeLast() {
@@ -131,10 +136,7 @@ class Composer(var predictor: Predictor) {
         if (list.isEmpty()) return
         choices = list.map { it.first }
         learnForms = list.map { it.second }
-        for (c in choices[0]) {
-            slots += Slot.letter(c)
-            typed.append(c)
-        }
+        spell(choices[0])
         isSwiped = true
         addEmoji()
     }
@@ -265,14 +267,15 @@ class Composer(var predictor: Predictor) {
 
     private fun letterCount(word: String) = word.count { !Letters.isJoiner(it) }
 
-    private fun applyCaps(word: String, caps: Caps): String = when {
-        caps == Caps.ALL -> word.uppercase()
-        // Only a word in small letters gets a capital: iPhone stays iPhone.
-        caps == Caps.FIRST && word.none { it.isUpperCase() } -> word.replaceFirstChar { it.uppercaseChar() }
-        else -> word
-    }
-
     companion object {
+        /** [word] with [caps]: all capitals, or a capital first letter. */
+        fun applyCaps(word: String, caps: Caps): String = when {
+            caps == Caps.ALL -> word.uppercase()
+            // Only a word in small letters gets a capital: iPhone stays iPhone.
+            caps == Caps.FIRST && word.none { it.isUpperCase() } -> word.replaceFirstChar { it.uppercaseChar() }
+            else -> word
+        }
+
         /** A word this common or less (out of 255) is rare enough to be a mistake for a common one. */
         private const val RARE = 30
         /** How much more common a fix has to be than a word to replace it. */
