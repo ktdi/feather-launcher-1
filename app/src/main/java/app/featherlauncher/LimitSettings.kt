@@ -30,11 +30,11 @@ class LimitSettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         val rows = limits.limits.map { limit ->
             Components.row(s, p, limit.strictness.icon, limit.name, subtitle = summary(limit),
-                color = if (limit.enabled) p.text else p.textTertiary, chevron = true, inset = Ui.SPACE_L) {
+                color = if (limit.enabled) p.text else p.textTertiary, chevron = true) {
                 s.limitId = limit.id
                 s.open(SettingsActivity.Page.LIMIT)
             }
-        } + Components.row(s, p, R.drawable.ic_add, "Add limit", color = p.accent, inset = Ui.SPACE_L) {
+        } + Components.row(s, p, R.drawable.ic_add, "Add limit", color = p.accent) {
             guarded { templateSheet() }
         }.also { if (locked) freeze(it) }
         content.addView(Components.group(s, p, rows))
@@ -46,11 +46,11 @@ class LimitSettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         val guard = limits.guard
         content.addView(Components.group(s, p, listOfNotNull(
-            Components.row(s, p, 0, "Changes allowed", guard.label, chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "Changes allowed", guard.label, chevron = true) {
                 guarded { guardSheet() }
             },
             if (guard == AppLimits.Guard.WAIT) Components.row(s, p, 0, "Wait before changing limits",
-                AppLimits.formatDuration(limits.guardWaitSeconds), chevron = true, inset = Ui.SPACE_L) {
+                AppLimits.formatDuration(limits.guardWaitSeconds), chevron = true) {
                 guarded {
                     durationSheet("Wait before changing limits", listOf(30, 60, 2 * 60, 5 * 60, 10 * 60, 15 * 60), limits.guardWaitSeconds) {
                         limits.guardWaitSeconds = it
@@ -83,13 +83,13 @@ class LimitSettings(private val s: SettingsActivity) {
         val count = limit.apps.count { pkg -> s.visibleApps.any { it.packageName == pkg } }
         content.addView(Components.group(s, p, listOf(
             Components.toggleRow(s, p, 0, "Enable limit", limit.enabled) { change(limit.copy(enabled = it)) },
-            Components.row(s, p, 0, "Name", limit.name, chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "Name", limit.name, chevron = true) {
                 guarded {
                     s.overlays.showInput("Name", limit.name, "Name") { change(limit.copy(name = it)) }
                 }
             },
             Components.row(s, p, 0, "Apps",
-                if (count == 0) "Choose" else if (count == 1) "1 app" else "$count apps", chevron = true, inset = Ui.SPACE_L) {
+                if (count == 0) "Choose" else if (count == 1) "1 app" else "$count apps", chevron = true) {
                 guarded { appsSheet(limit) }
             },
         )))
@@ -124,11 +124,11 @@ class LimitSettings(private val s: SettingsActivity) {
             content.addView(s.spacer())
             content.addView(Components.group(s, p, listOf(
                 Components.row(s, p, 0, "Wait before opening", AppLimits.formatDuration(limit.waitSeconds),
-                    chevron = true, inset = Ui.SPACE_L) {
+                    chevron = true) {
                     guarded { durationSheet("Wait before opening", listOf(10, 15, 30, 60, 120), limit.waitSeconds) { change(limit.copy(waitSeconds = it)) } }
                 },
                 Components.row(s, p, 0, "Time allowed after opening", AppLimits.formatDuration(limit.openMinutes * 60),
-                    chevron = true, inset = Ui.SPACE_L) {
+                    chevron = true) {
                     guarded {
                         durationSheet("Time allowed after opening", listOf(1, 2, 5, 10, 15, 30).map { it * 60 }, limit.openMinutes * 60) {
                             change(limit.copy(openMinutes = it / 60))
@@ -136,7 +136,7 @@ class LimitSettings(private val s: SettingsActivity) {
                     }
                 },
                 Components.row(s, p, 0, "Cooldown", AppLimits.formatDuration(limit.cooldownMinutes * 60),
-                    chevron = true, inset = Ui.SPACE_L) {
+                    chevron = true) {
                     guarded {
                         durationSheet("Cooldown", listOf(0, 1, 2, 5, 10, 15, 30).map { it * 60 }, limit.cooldownMinutes * 60) {
                             change(limit.copy(cooldownMinutes = it / 60))
@@ -155,7 +155,7 @@ class LimitSettings(private val s: SettingsActivity) {
 
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, 0, "Message", subtitle = limit.message.ifBlank { "None" }, chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "Message", subtitle = limit.message.ifBlank { "None" }, chevron = true) {
                 guarded { s.overlays.showInputAllowingEmpty("Message", limit.message, "Message shown when you try to open a limited app") { change(limit.copy(message = it)) } }
             },
         )))
@@ -176,47 +176,21 @@ class LimitSettings(private val s: SettingsActivity) {
         content.addView(LinearLayout(s).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), 0)
-            addView(TextView(s).apply {
-                text = "Delete limit"
-                gravity = Gravity.CENTER
-                style(TextStyle.Label, p.danger)
-                background = Ui.pressable(s, Ui.RADIUS_PILL)
-                isFocusable = true
-                setOnClickListener { guarded { confirmDelete(p, limit) } }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)))
+            addView(Components.textButton(s, "Delete limit", p.danger) { guarded { confirmDelete(limit) } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)))
         })
         if (locked) freezeFrom(frozen)
     }
 
-    private fun confirmDelete(p: Palette, limit: AppLimit) {
-        val column = LinearLayout(s).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(s.dp(Ui.SPACE_XL), 0, s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L))
-            addView(TextView(s).apply {
-                text = "This limit will stop locking its selected apps. Other limits will still apply."
-                style(TextStyle.Body, p.textSecondary)
-            })
-            addView(Components.pillButton(s, "Delete", p.danger, p.onAccent) {
-                s.overlays.dismiss()
-                limits.remove(limit.id)
-                s.open(SettingsActivity.Page.LIMITS)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)).apply { topMargin = s.dp(Ui.SPACE_L) })
+    private fun confirmDelete(limit: AppLimit) =
+        s.overlays.confirm("Delete ${limit.name}?", "This limit will stop locking its selected apps. Other limits will still apply.", "Delete") {
+            limits.remove(limit.id)
+            s.open(SettingsActivity.Page.LIMITS)
         }
-        s.overlays.showSheet("Delete ${limit.name}?", column)
-    }
 
     /** Limits need the accessibility service to cover apps however they're opened. */
     private fun accessNeeded(p: Palette) {
         if (LauncherService.isEnabled(s)) return
-        s.content.addView(s.spacer())
-        s.content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, R.drawable.ic_unlock, "Accessibility access", "Off", color = p.danger,
-                chevron = true, inset = Ui.SPACE_L) {
-                Setup.ACCESSIBILITY.start(s)
-            },
-        )))
-        s.content.addView(Components.footnote(s, p,
-            "App limits need this to lock apps however they're opened. In Accessibility, open ${s.getString(R.string.app_name)} and turn it on."))
+        Setup.ask(s, p, Setup.ACCESSIBILITY, "App limits need this to lock apps however they're opened")
     }
 
     /** "Block · 11:00 PM–6:00 AM · 5 apps", or "Off". */
@@ -249,10 +223,7 @@ class LimitSettings(private val s: SettingsActivity) {
             addView(LinearLayout(s).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(ImageView(s).apply {
-                    setImageResource(R.drawable.ic_lock)
-                    imageTintList = ColorStateList.valueOf(p.accent)
-                }, LinearLayout.LayoutParams(s.dp(22), s.dp(22)).apply { marginEnd = s.dp(Ui.SPACE_M) })
+                addView(Components.icon(s, R.drawable.ic_lock, p.accent), LinearLayout.LayoutParams(s.dp(22), s.dp(22)).apply { marginEnd = s.dp(Ui.SPACE_M) })
                 addView(TextView(s).apply {
                     text = "Changes are locked"
                     style(TextStyle.Label, p.text)
@@ -371,7 +342,7 @@ class LimitSettings(private val s: SettingsActivity) {
             setPadding(0, 0, 0, s.dp(Ui.SPACE_M))
         }
         AppLimits.templates().forEach { (name, about, limit) ->
-            column.addView(Components.row(s, p, limit.strictness.icon, name, subtitle = about) {
+            column.addView(Components.row(s, p, limit.strictness.icon, name, subtitle = about, inset = Ui.SPACE_XL) {
                 s.overlays.dismiss()
                 limits.put(limit)
                 s.limitId = limit.id
@@ -411,10 +382,7 @@ class LimitSettings(private val s: SettingsActivity) {
         addView(LinearLayout(s).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(ImageView(s).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(p.textSecondary)
-            }, LinearLayout.LayoutParams(s.dp(18), s.dp(18)).apply { marginEnd = s.dp(Ui.SPACE_S) })
+            addView(Components.icon(s, icon, p.textSecondary), LinearLayout.LayoutParams(s.dp(18), s.dp(18)).apply { marginEnd = s.dp(Ui.SPACE_S) })
             addView(TextView(s).apply {
                 text = label
                 style(TextStyle.Secondary, p.textSecondary)

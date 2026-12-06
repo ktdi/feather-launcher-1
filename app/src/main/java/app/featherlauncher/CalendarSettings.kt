@@ -22,7 +22,7 @@ class CalendarSettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "Location", prefs.chosenPlace?.name ?: "Current location",
-                chevron = true, inset = Ui.SPACE_L) { locationSheet() },
+                chevron = true) { locationSheet() },
         )))
         when {
             place == null && prefs.chosenPlace == null && !granted(Manifest.permission.ACCESS_COARSE_LOCATION) ->
@@ -39,7 +39,7 @@ class CalendarSettings(private val s: SettingsActivity) {
         val sunset = place?.let { Zmanim.sun(now, it, Zmanim.SUNRISE, false) }
         val hebrewCalendar = prefs.secondCalendar == SecondCalendar.HEBREW
         content.addView(Components.group(s, p, listOfNotNull(
-            Components.row(s, p, 0, "Second calendar", prefs.secondCalendar.label, chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "Second calendar", prefs.secondCalendar.label, chevron = true) {
                 val calendars = SecondCalendar.entries
                 Components.choiceSheet(s, p, s.overlays, "Second calendar",
                     calendars.map { c -> (c.format(now, sunset)?.let { "${c.label} · $it" } ?: c.label) to null },
@@ -61,7 +61,7 @@ class CalendarSettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         val rows = mutableListOf(
             Components.row(s, p, 0, "Times", if (zmanim) "Zmanim" else "Sunrise and sunset",
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 Components.choiceSheet(s, p, s.overlays, "Times", listOf("Zmanim" to null, "Sunrise and sunset" to null),
                     if (zmanim) 0 else 1) {
                     prefs.dailyZmanim = it == 0
@@ -71,7 +71,7 @@ class CalendarSettings(private val s: SettingsActivity) {
         )
         if (zmanim) {
             rows += Components.row(s, p, 0, "Sof zman Shema and Tefila", if (prefs.zmanMagenAvraham) "Magen Avraham" else "Gra",
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 Components.choiceSheet(s, p, s.overlays, "Sof zman Shema and Tefila", listOf("Gra" to null, "Magen Avraham" to null),
                     if (prefs.zmanMagenAvraham) 1 else 0) {
                     prefs.zmanMagenAvraham = it == 1
@@ -79,7 +79,7 @@ class CalendarSettings(private val s: SettingsActivity) {
                 }
             }
             rows += Components.row(s, p, 0, "Candle lighting", "${prefs.candleMinutes} min before shkiah",
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 val minutes = listOf(18, 20, 22, 30, 40)
                 Components.choiceSheet(s, p, s.overlays, "Candle lighting", minutes.map { "$it minutes before shkiah" to null },
                     minutes.indexOf(prefs.candleMinutes)) {
@@ -89,7 +89,7 @@ class CalendarSettings(private val s: SettingsActivity) {
             }
         }
         if (place != null) rows += Components.row(s, p, 0, if (zmanim) "Today's zmanim" else "Today's times",
-            chevron = true, inset = Ui.SPACE_L) {
+            chevron = true) {
             ZmanimSheet.show(s, p, s.overlays, place)
         }
         content.addView(Components.group(s, p, rows))
@@ -137,15 +137,15 @@ class CalendarSettings(private val s: SettingsActivity) {
             orientation = android.widget.LinearLayout.VERTICAL
             setPadding(0, 0, 0, s.dp(Ui.SPACE_M))
             addView(Components.row(s, p, 0, "Current location", subtitle = "Where the phone is",
-                color = if (chosen == null) p.accent else p.text) {
+                color = if (chosen == null) p.accent else p.text, inset = Ui.SPACE_XL) {
                 prefs.chosenPlace = null
                 s.overlays.dismiss()
                 s.build()
             })
             chosen?.let { place ->
-                addView(Components.row(s, p, R.drawable.ic_check, place.name, subtitle = place.area, color = p.accent) { s.overlays.dismiss() })
+                addView(Components.row(s, p, R.drawable.ic_check, place.name, subtitle = place.area, color = p.accent, inset = Ui.SPACE_XL) { s.overlays.dismiss() })
             }
-            addView(Components.row(s, p, R.drawable.ic_search, "Search for a city", color = p.text) {
+            addView(Components.row(s, p, R.drawable.ic_search, "Search for a city", color = p.text, inset = Ui.SPACE_XL) {
                 s.overlays.dismiss()
                 s.root.postDelayed({ searchCity() }, 160)
             })
@@ -167,14 +167,14 @@ class CalendarSettings(private val s: SettingsActivity) {
     private fun results(query: String, found: List<ClockInfo.Place>?) {
         val p = s.palette
         when {
-            found == null -> android.widget.Toast.makeText(s, "Couldn't search. Check that you're online.", android.widget.Toast.LENGTH_SHORT).show()
-            found.isEmpty() -> android.widget.Toast.makeText(s, "No cities found for \"$query\"", android.widget.Toast.LENGTH_SHORT).show()
+            found == null -> s.toast("Couldn't search. Check that you're online.")
+            found.isEmpty() -> s.toast("No cities found for \"$query\"")
             else -> {
                 val column = android.widget.LinearLayout(s).apply {
                     orientation = android.widget.LinearLayout.VERTICAL
                     setPadding(0, 0, 0, s.dp(Ui.SPACE_M))
                     found.forEach { place ->
-                        addView(Components.row(s, p, 0, place.name, subtitle = place.area) {
+                        addView(Components.row(s, p, 0, place.name, subtitle = place.area, inset = Ui.SPACE_XL) {
                             prefs.chosenPlace = place
                             s.overlays.dismiss()
                             s.build()
@@ -187,10 +187,7 @@ class CalendarSettings(private val s: SettingsActivity) {
     }
 
     /** A permission the clock needs, with the button to allow it. */
-    private fun needs(p: Palette, item: Setup.Item) {
-        s.content.addView(s.spacer())
-        s.content.addView(Components.group(s, p, listOf(Setup.row(s, p, item))))
-    }
+    private fun needs(p: Palette, item: Setup.Item) = Setup.ask(s, p, item, item.why)
 
     private fun granted(permission: String) = s.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 }

@@ -62,7 +62,6 @@ class AnalogClockWidget(context: Context, val item: HomeItem) : FrameLayout(cont
         face.layout(left, top, left + face.measuredWidth, top + face.measuredHeight)
     }
 
-    private fun dp(value: Int) = Ui.dp(context, value)
 
     /** The face itself, drawn to its size; the second hand moves only while it's on screen. */
     private inner class Face(context: Context) : View(context) {
@@ -107,7 +106,7 @@ class AnalogClockWidget(context: Context, val item: HomeItem) : FrameLayout(cont
                 val tone = WidgetStyle.accentFill()
                 val key = (width.toLong() shl 48) or (height.toLong() shl 32) or (tone.toLong() and 0xFFFFFFFFL)
                 if (key != shadingFor || shading == null) {
-                    shading = RadialGradient(cx, cy * 0.85f, r * 1.1f, blend(tone, Color.WHITE, 0.06f), tone, Shader.TileMode.CLAMP)
+                    shading = RadialGradient(cx, cy * 0.85f, r * 1.1f, mix(tone, Color.WHITE, 0.06f), tone, Shader.TileMode.CLAMP)
                     shadingFor = key
                 }
                 paint.shader = shading
@@ -126,7 +125,7 @@ class AnalogClockWidget(context: Context, val item: HomeItem) : FrameLayout(cont
 
             // Twelve marks, the quarters a little longer and bolder; no numbers.
             paint.style = Paint.Style.STROKE
-            paint.color = withAlpha(hands, if (solid) 0.55f else 0.75f)
+            paint.color = hands.withAlpha(if (solid) 0.55f else 0.75f)
             for (i in 0 until 12) {
                 val quarter = i % 3 == 0
                 paint.strokeWidth = r * (if (quarter) 0.045f else 0.028f)
@@ -177,13 +176,6 @@ class AnalogClockWidget(context: Context, val item: HomeItem) : FrameLayout(cont
             canvas.restore()
         }
 
-        private fun blend(a: Int, b: Int, t: Float) = Color.rgb(
-            (Color.red(a) + (Color.red(b) - Color.red(a)) * t).toInt(),
-            (Color.green(a) + (Color.green(b) - Color.green(a)) * t).toInt(),
-            (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * t).toInt(),
-        )
-
-        private fun withAlpha(color: Int, alpha: Float) = (color and 0xFFFFFF) or ((alpha * 255).toInt() shl 24)
     }
 
     private companion object {

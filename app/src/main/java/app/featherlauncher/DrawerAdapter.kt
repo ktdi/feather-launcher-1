@@ -133,7 +133,7 @@ class DrawerAdapter(
                         setTag(R.id.drawer_palette, p)
                         repeat(COLS) { addView(tile(p), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) }
                     }
-                for (i in 0 until COLS) bindTile(view.getChildAt(i) as LinearLayout, row.apps.getOrNull(i), p)
+                for (i in 0 until COLS) bindTile(view.getChildAt(i) as AppTile, row.apps.getOrNull(i), p)
                 view
             }
             is Row.Line -> {
@@ -145,7 +145,7 @@ class DrawerAdapter(
             is Row.Result -> result(row.found, p)
             Row.Divider -> View(context).apply {
                 // The text's color, faint, so it shows on light and dark wallpapers alike.
-                setBackgroundColor((p.onWall and 0xFFFFFF) or 0x33000000)
+                setBackgroundColor(p.onWall.withAlpha(0x33))
                 layoutParams = android.widget.AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
             }.let { line ->
                 // Inset to line up with the section titles and rows.
@@ -158,29 +158,10 @@ class DrawerAdapter(
     }
 
     /** An app tile, without its app yet ([bindTile]). */
-    private fun tile(p: Palette) = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER_HORIZONTAL
-        setPadding(dp(4), dp(10), dp(4), dp(10))
-        // The notification badge hangs off the icon's corner.
-        clipChildren = false
-        clipToPadding = false
-        // Pressed, its icon darkens, as on the home screen; the keypad highlight rings the whole tile.
-        foreground = Ui.focusRing(context, Ui.RADIUS_L, p.onWall)
-        addView(AppIcon(context).apply { isDuplicateParentStateEnabled = true }, LinearLayout.LayoutParams(dp(54), dp(54)))
-        addView(TextView(context).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTextColor(p.onWall)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            setPadding(0, dp(8), 0, 0)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-    }
+    private fun tile(p: Palette) = AppTile(context, p)
 
     /** Puts [app] in [tile]; with none, the tile is an empty space at the end of the last row. */
-    private fun bindTile(tile: LinearLayout, app: AppEntry?, p: Palette) {
+    private fun bindTile(tile: AppTile, app: AppEntry?, p: Palette) {
         tile.animate().cancel()
         tile.translationX = 0f
         tile.translationY = 0f
@@ -194,12 +175,9 @@ class DrawerAdapter(
             tile.isLongClickable = false
             return
         }
-        val image = tile.getChildAt(0) as ImageView
-        image.setImageBitmap(icon(app))
-        IconBadges.apply(image, isLocked(app), isNew(app), 54, badge(app))
-        tile.alpha = if (app.key == dragging?.key) 0f else 1f
-        (tile.getChildAt(1) as TextView).text = SmartSearch.highlight(app.label, query, p.onWall)
-        tile.setOnClickListener { onClick(app, image) }
+        tile.show(icon(app), isLocked(app), isNew(app), badge(app), SmartSearch.highlight(app.label, query, p.onWall))
+        tile.landing = app.key == dragging?.key
+        tile.setOnClickListener { onClick(app, tile.icon) }
         tile.setOnLongClickListener { onLongClick(app, it); true }
     }
 
@@ -227,8 +205,10 @@ class DrawerAdapter(
         row.translationX = 0f
         row.translationY = 0f
         row.tag = app
-        row.alpha = if (app.key == dragging?.key) 0f else 1f
-        val image = row.getChildAt(0) as ImageView
+        val landing = app.key == dragging?.key
+        val image = row.getChildAt(0) as AppIcon
+        image.landing = landing
+        for (i in 1 until row.childCount) row.getChildAt(i).visibility = if (landing) View.INVISIBLE else View.VISIBLE
         image.setImageBitmap(icon(app))
         IconBadges.apply(image, isLocked(app), isNew(app), 40, badge(app))
         (row.getChildAt(1) as TextView).text = SmartSearch.highlight(app.label, query, p.onWall)
@@ -308,7 +288,7 @@ class DrawerAdapter(
                 text = contact.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#"
                 gravity = Gravity.CENTER
                 style(TextStyle.Title, p.onWall)
-                background = Ui.rounded(context, (p.onWall and 0xFFFFFF) or 0x1F000000, Ui.RADIUS_PILL)
+                background = Ui.rounded(context, p.onWall.withAlpha(0x1F), Ui.RADIUS_PILL)
             }
         }
         return LinearLayout(context).apply {
@@ -376,9 +356,7 @@ class DrawerAdapter(
     private val photoIo = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
-    private fun contactButton(icon: Int, description: String, p: Palette, onClick: () -> Unit) = ImageView(context).apply {
-        setImageResource(icon)
-        imageTintList = android.content.res.ColorStateList.valueOf(p.onWall)
+    private fun contactButton(icon: Int, description: String, p: Palette, onClick: () -> Unit) = Components.icon(context, icon, p.onWall).apply {
         scaleType = ImageView.ScaleType.CENTER
         background = Ui.pressable(context, Ui.RADIUS_PILL, focusColor = p.onWall)
         isFocusable = true

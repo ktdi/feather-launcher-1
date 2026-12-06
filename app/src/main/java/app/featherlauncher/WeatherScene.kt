@@ -91,7 +91,7 @@ object WeatherScene {
         if (night && k.grey < 0.5f) stars(canvas, wf, hf, r, 1 - k.grey * 1.8f)
         if (!night) {
             val a = 0.15f + vis * 0.65f
-            paint.shader = RadialGradient(sx, sy, hf * 0.8f, intArrayOf(alpha(s.glow, a), alpha(s.glow, a * 0.45f), alpha(s.glow, 0f)),
+            paint.shader = RadialGradient(sx, sy, hf * 0.8f, intArrayOf(s.glow.withAlpha(a), s.glow.withAlpha(a * 0.45f), s.glow.withAlpha(0f)),
                 floatArrayOf(0f, 0.15f, 1f), Shader.TileMode.CLAMP)
             canvas.drawRect(0f, 0f, wf, hf, paint)
             paint.shader = null
@@ -150,7 +150,7 @@ object WeatherScene {
                 occ /= 4
                 val l = (0.55f + (dens - occ) * 3.6f + (1 - a) * 0.22f).coerceIn(0f, 1f)
                 val color = mix(shade, lit, l * l * (3 - 2 * l))
-                pixels[j * cw + i] = alpha(color, a * if (night) 0.9f else 0.97f)
+                pixels[j * cw + i] = color.withAlpha(a * if (night) 0.9f else 0.97f)
             }
         }
         val small = Bitmap.createBitmap(pixels, cw, ch, Bitmap.Config.ARGB_8888)
@@ -163,7 +163,7 @@ object WeatherScene {
         val r = w * 0.1f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = RadialGradient(sx, sy, r * 3.5f,
-            intArrayOf(alpha(Color.WHITE, vis), alpha(0xFFF5FAFF.toInt(), 0.75f * vis), alpha(0xFFE6F0FF.toInt(), 0.25f * vis), 0x00DCEBFF),
+            intArrayOf(Color.WHITE.withAlpha(vis), 0xFFF5FAFF.toInt().withAlpha(0.75f * vis), 0xFFE6F0FF.toInt().withAlpha(0.25f * vis), 0x00DCEBFF),
             floatArrayOf(0f, 0.2f, 0.45f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(sx, sy, r * 3.5f, paint)
         paint.shader = null
@@ -172,7 +172,7 @@ object WeatherScene {
             val angle = i * (Math.PI / 3 + 0.2)
             val c = Math.cos(angle).toFloat()
             val sn = Math.sin(angle).toFloat()
-            paint.shader = LinearGradient(sx, sy, sx + c * r * 2.2f, sy + sn * r * 2.2f, alpha(Color.WHITE, 0.25f * vis), 0x00FFFFFF, Shader.TileMode.CLAMP)
+            paint.shader = LinearGradient(sx, sy, sx + c * r * 2.2f, sy + sn * r * 2.2f, Color.WHITE.withAlpha(0.25f * vis), 0x00FFFFFF, Shader.TileMode.CLAMP)
             canvas.drawPath(Path().apply {
                 moveTo(sx - sn * r * 0.35f, sy + c * r * 0.35f)
                 lineTo(sx + c * r * 2.2f, sy + sn * r * 2.2f)
@@ -183,7 +183,7 @@ object WeatherScene {
         paint.shader = null
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = w / 30
-        paint.color = alpha(0xFFE6EEFF.toInt(), 0.1f * vis)
+        paint.color = 0xFFE6EEFF.toInt().withAlpha(0.1f * vis)
         paint.maskFilter = BlurMaskFilter(w / 70, BlurMaskFilter.Blur.NORMAL)
         canvas.drawCircle(sx, sy, w * 0.6f, paint)
         paint.style = Paint.Style.FILL
@@ -193,7 +193,7 @@ object WeatherScene {
         listOf(floatArrayOf(0.7f, 0.07f, 0.07f), floatArrayOf(0.95f, 0.045f, 0.08f), floatArrayOf(1.2f, 0.03f, 0.1f), floatArrayOf(1.55f, 0.08f, 0.05f)).forEach { (t, rr, a) ->
             val px = sx + (cx - sx) * t * 1.3f
             val py = sy + (cy - sy) * t * 1.3f
-            paint.shader = RadialGradient(px, py, w * rr, intArrayOf(alpha(0xFFCDDAFF.toInt(), a * vis), alpha(0xFFCDDAFF.toInt(), a * 0.8f * vis), 0x00CDDAFF),
+            paint.shader = RadialGradient(px, py, w * rr, intArrayOf(0xFFCDDAFF.toInt().withAlpha(a * vis), 0xFFCDDAFF.toInt().withAlpha(a * 0.8f * vis), 0x00CDDAFF),
                 floatArrayOf(0f, 0.85f, 1f), Shader.TileMode.CLAMP)
             canvas.drawCircle(px, py, w * rr, paint)
         }
@@ -207,7 +207,7 @@ object WeatherScene {
             val y = r.next() * h * 0.97f
             val b = r.next().pow(4)
             val a = (0.2f + b * 0.8f) * (1 - y / h * 0.4f) * strength
-            paint.color = alpha(if (r.next() < 0.12f) 0xFFFFE4CD.toInt() else 0xFFECF1FF.toInt(), a)
+            paint.color = (if (r.next() < 0.12f) 0xFFFFE4CD.toInt() else 0xFFECF1FF.toInt()).withAlpha(a)
             canvas.drawCircle(x, y, max(0.6f, (0.5f + b * 1.9f) * u), paint)
         }
     }
@@ -215,17 +215,17 @@ object WeatherScene {
     /** A small full moon with faint grey seas and a gentle glow. */
     private fun moon(canvas: Canvas, x: Float, y: Float, r: Float, vis: Float) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        paint.shader = RadialGradient(x, y, r * 4.5f, intArrayOf(alpha(0xFFCDD6EE.toInt(), 0.22f * vis), 0x00CDD6EE),
+        paint.shader = RadialGradient(x, y, r * 4.5f, intArrayOf(0xFFCDD6EE.toInt().withAlpha(0.22f * vis), 0x00CDD6EE),
             floatArrayOf(0.2f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(x, y, r * 4.5f, paint)
         canvas.save()
         canvas.clipPath(Path().apply { addCircle(x, y, r, Path.Direction.CW) })
         paint.shader = RadialGradient(x - r * 0.35f, y - r * 0.35f, r * 1.3f,
-            intArrayOf(alpha(0xFFF4F5F7.toInt(), vis), alpha(0xFFDDE0E6.toInt(), vis), alpha(0xFFAFB4BE.toInt(), vis)),
+            intArrayOf(0xFFF4F5F7.toInt().withAlpha(vis), 0xFFDDE0E6.toInt().withAlpha(vis), 0xFFAFB4BE.toInt().withAlpha(vis)),
             floatArrayOf(0f, 0.7f, 1f), Shader.TileMode.CLAMP)
         canvas.drawCircle(x, y, r, paint)
         paint.shader = null
-        paint.color = alpha(0xFF878C9B.toInt(), 0.3f * vis)
+        paint.color = 0xFF878C9B.toInt().withAlpha(0.3f * vis)
         paint.maskFilter = BlurMaskFilter(r * 0.12f, BlurMaskFilter.Blur.NORMAL)
         listOf(floatArrayOf(-0.25f, -0.2f, 0.34f), floatArrayOf(0.22f, 0.02f, 0.27f), floatArrayOf(0.05f, 0.38f, 0.2f),
             floatArrayOf(-0.38f, 0.25f, 0.15f), floatArrayOf(0.36f, -0.32f, 0.12f)).forEach { (dx, dy, rr) ->
@@ -239,12 +239,12 @@ object WeatherScene {
         val mist = mix(low, Color.WHITE, if (night) 0.1f else 0.45f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(w * 0.07f, BlurMaskFilter.Blur.NORMAL) }
         for (i in 0 until 7) {
-            paint.color = alpha(mist, 0.14f + i * 0.045f)
+            paint.color = mist.withAlpha(0.14f + i * 0.045f)
             val y = h * (0.2f + i * 0.12f)
             canvas.drawRect(-w * 0.2f, y, w * 1.2f, y + h * 0.08f, paint)
         }
         paint.maskFilter = null
-        paint.shader = LinearGradient(0f, h * 0.25f, 0f, h, alpha(mist, 0f), alpha(mist, 0.6f), Shader.TileMode.CLAMP)
+        paint.shader = LinearGradient(0f, h * 0.25f, 0f, h, mist.withAlpha(0f), mist.withAlpha(0.6f), Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w, h, paint)
     }
 
@@ -261,7 +261,7 @@ object WeatherScene {
             val a = (0.07f + d * 0.24f) * up * if (night) 0.75f else 1f
             val ex = x - length * 0.12f
             val ey = y + length
-            paint.shader = LinearGradient(x, y, ex, ey, intArrayOf(0x00DCE6FA, alpha(0xFFDCE6FA.toInt(), a), 0x00DCE6FA), null, Shader.TileMode.CLAMP)
+            paint.shader = LinearGradient(x, y, ex, ey, intArrayOf(0x00DCE6FA, 0xFFDCE6FA.toInt().withAlpha(a), 0x00DCE6FA), null, Shader.TileMode.CLAMP)
             paint.strokeWidth = max(0.6f, (0.7f + d * 1.7f) * u)
             canvas.drawLine(x, y, ex, ey, paint)
         }
@@ -278,17 +278,11 @@ object WeatherScene {
             val up = ((y / h - 0.1f) / 0.4f).coerceIn(0f, 1f)
             val blur = (0.4f + d * 4) * u
             paint.maskFilter = if (blur > 0.5f) BlurMaskFilter(blur, BlurMaskFilter.Blur.NORMAL) else null
-            paint.color = alpha(Color.WHITE, (0.35f + (1 - d) * 0.35f) * up * if (d > 0.5f) 0.6f else 1f)
+            paint.color = Color.WHITE.withAlpha((0.35f + (1 - d) * 0.35f) * up * if (d > 0.5f) 0.6f else 1f)
             canvas.drawCircle(x, y, (1.2f + d * 9) * u, paint)
         }
     }
 
-    private fun mix(a: Int, b: Int, t: Float): Int {
-        fun ch(shift: Int) = (((a shr shift) and 0xFF) + (((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * t).roundToInt().coerceIn(0, 255)
-        return Color.rgb(ch(16), ch(8), ch(0))
-    }
-
-    private fun alpha(color: Int, a: Float) = (color and 0xFFFFFF) or ((a.coerceIn(0f, 1f) * 255).roundToInt() shl 24)
 
     /** The same numbers every time for the same seed, so a scene never changes on its own. */
     private class Random(seed: Int) {

@@ -47,7 +47,7 @@ class UserWords {
         entry.count++
         if (sure) entry.sure = true
         if (previous != null) {
-            val after = pairs.getOrPut(key(previous)) { HashMap() }
+            val after = pairs.getOrPut(Letters.key(previous)) { HashMap() }
             if (after.put(word, (after[word] ?: 0) + 1) == null) pairCount++
             if (pairCount > MAX_PAIRS) trimPairs()
         }
@@ -80,13 +80,12 @@ class UserWords {
     }
 
     /** How many times [word] was written after [previous]. */
-    fun pairCount(previous: String, word: String): Int = pairs[key(previous)]?.get(word) ?: 0
+    fun pairCount(previous: String, word: String): Int = pairs[Letters.key(previous)]?.get(word) ?: 0
 
     /** The words most often written after [previous], most often first. */
     fun after(previous: String, limit: Int): List<String> =
-        pairs[key(previous)]?.entries?.sortedByDescending { it.value }?.take(limit)?.map { it.key }.orEmpty()
+        pairs[Letters.key(previous)]?.entries?.sortedByDescending { it.value }?.take(limit)?.map { it.key }.orEmpty()
 
-    private fun key(word: String) = buildString(word.length) { for (c in word) if (!Letters.isJoiner(c)) append(Letters.fold(c)) }
 
     /** Keeps the most used words when there are too many. */
     private fun trimWords() {

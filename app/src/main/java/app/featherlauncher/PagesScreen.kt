@@ -145,7 +145,7 @@ class PagesScreen(
         animator?.cancel()
         animator = android.animation.ValueAnimator.ofFloat(from, if (opening) 1f else 0f).apply {
             duration = TRANSITION
-            interpolator = HomeActivity.PANEL_EASING
+            interpolator = Motion.panel
             addUpdateListener { apply(it.animatedValue as Float) }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 private var cancelled = false
@@ -192,8 +192,7 @@ class PagesScreen(
     private fun toggle(tile: Tile) {
         if (!tile.hidden && grid.tiles.count { !it.hidden } == 1) {
             // At least one page stays on the home screen.
-            tile.performHapticFeedback(HapticFeedbackConstants.REJECT)
-            ObjectAnimator.ofFloat(tile, View.TRANSLATION_X, 0f, px(10f), -px(10f), px(6f), -px(6f), 0f).setDuration(320).start()
+            tile.shake()
             return
         }
         tile.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -209,25 +208,15 @@ class PagesScreen(
     }
 
     private fun confirmDelete(tile: Tile) {
-        val column = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(TextView(activity).apply {
-                val position = grid.tiles.indexOf(tile)
-                val widgets = homeScreen.workspace.allPages().getOrNull(position)?.items.orEmpty().any { it.isWidget }
-                text = if (widgets) "Its apps will stay in the app list. Its widgets will be removed."
-                    else "Its apps will stay in the app list."
-                style(TextStyle.Body, p.textSecondary)
-            })
-            addView(Components.pillButton(activity, "Delete", p.danger, p.onAccent) {
-                overlays.dismiss()
-                val position = grid.tiles.indexOf(tile)
-                if (position < 0) return@pillButton
-                homeScreen.deletePage(position)
-                grid.remove(tile)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
+        val widgets = homeScreen.workspace.allPages().getOrNull(grid.tiles.indexOf(tile))?.items.orEmpty().any { it.isWidget }
+        overlays.confirm("Delete page?",
+            if (widgets) "Its apps will stay in the app list. Its widgets will be removed." else "Its apps will stay in the app list.",
+            "Delete") {
+            val position = grid.tiles.indexOf(tile)
+            if (position < 0) return@confirm
+            homeScreen.deletePage(position)
+            grid.remove(tile)
         }
-        overlays.showSheet("Delete page?", column)
     }
 
     /** With the keypad, held OK or Menu: what can be done to the page besides showing or hiding it. */
@@ -266,7 +255,7 @@ class PagesScreen(
             picture.addView(Mirror(cells), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         val picture = FrameLayout(activity).apply {
-            background = Ui.rounded(activity, (p.onWall and 0xFFFFFF) or 0x14000000, Ui.RADIUS_M)
+            background = Ui.rounded(activity, p.onWall.withAlpha(0x14), Ui.RADIUS_M)
             clipToOutline = true
             addOnLayoutChangeListener(scalePage)
         }
@@ -276,9 +265,7 @@ class PagesScreen(
             isDuplicateParentStateEnabled = true
         }
         private val switch = FeatherSwitch(activity, p, !hidden).apply { onWall = true }
-        private val delete = ImageView(activity).apply {
-            setImageResource(R.drawable.ic_delete)
-            imageTintList = android.content.res.ColorStateList.valueOf(p.onWall)
+        private val delete = Components.icon(activity, R.drawable.ic_delete, p.onWall).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(7), dp(7), dp(7), dp(7))
             background = Ui.pressable(activity, Ui.RADIUS_PILL, Ui.rounded(activity, p.glass, Ui.RADIUS_PILL, p.hairline), p.onWall)
@@ -318,7 +305,7 @@ class PagesScreen(
                 delete.visibility = View.VISIBLE
                 delete.animate().cancel()
                 delete.animate().alpha(if (value) 1f else 0f).scaleX(if (value) 1f else 0.6f).scaleY(if (value) 1f else 0.6f)
-                    .setDuration(200).setInterpolator(DecelerateInterpolator(2f))
+                    .setDuration(200).setInterpolator(Motion.settle)
                     .withEndAction { if (!hidden) delete.visibility = View.INVISIBLE }.start()
             } else {
                 picture.alpha = alpha
@@ -431,7 +418,7 @@ class PagesScreen(
                 tile.translationX = x - tile.left
                 tile.translationY = y - tile.top
                 if (tile === dragged) continue
-                tile.animate().translationX(0f).translationY(0f).setDuration(180).setInterpolator(DecelerateInterpolator(2f)).start()
+                tile.animate().translationX(0f).translationY(0f).setDuration(180).setInterpolator(Motion.settle).start()
             }
         }
 
@@ -470,7 +457,7 @@ class PagesScreen(
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     dragged = null
                     tile.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).translationZ(0f)
-                        .setDuration(200).setInterpolator(DecelerateInterpolator(2f)).start()
+                        .setDuration(200).setInterpolator(Motion.settle).start()
                     val to = tiles.indexOf(tile)
                     if (to != dragFrom) {
                         homeScreen.movePage(dragFrom, to)

@@ -130,3 +130,27 @@ enum class IconShape(val label: String, val corner: Float) {
         return clear > size * 2f
     }
 }
+
+/**
+ * A folder's icon, [size] px: [fill] in this shape with up to four of its apps' [icons] small
+ * inside, two by two. The same on the home screen and in previews of it.
+ */
+fun IconShape.folder(size: Int, fill: Int, icons: List<android.graphics.Bitmap?>): android.graphics.Bitmap {
+    val bitmap = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bitmap)
+    canvas.drawPath(path(size.toFloat()), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = fill })
+    val pad = size * 0.17f
+    val gap = size * 0.07f
+    val mini = folderMini(size)
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+    icons.take(4).forEachIndexed { i, icon ->
+        if (icon == null) return@forEachIndexed
+        val x = pad + (i % 2) * (mini + gap)
+        val y = pad + (i / 2) * (mini + gap)
+        canvas.drawBitmap(icon, null, android.graphics.RectF(x, y, x + mini, y + mini), paint)
+    }
+    return bitmap
+}
+
+/** How big each app is drawn inside a folder's icon of [size] px. */
+fun folderMini(size: Int) = (size - 2 * size * 0.17f - size * 0.07f) / 2

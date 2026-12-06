@@ -56,8 +56,6 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
     private var focusBeforeScreen: View? = null
 
     val isShowing get() = current != null || screen != null
-    /** A menu or sheet is open, not just a screen. */
-    val hasPopup get() = current != null
 
     /**
      * Shows [view] over everything but menus and sheets, until [dismissScreen]. It animates in and
@@ -99,12 +97,28 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         })
     }
 
+    /** Closes everything open: a menu, and the folder under it if it was opened on one of its apps. */
     fun dismiss(): Boolean {
+        val any = close()
+        while (close()) Unit
+        return any
+    }
+
+    /** Back, or a tap outside: only what's on top closes; a menu opened in a folder goes back to the folder. */
+    fun back(): Boolean = close()
+
+    /**
+     * An open folder kept under a menu opened on one of its apps, with what it needs to close
+     * later; it's back on top when the menu closes.
+     */
+    private class Under(val overlay: View, val onClosed: (() -> Unit)?, val closedInto: (() -> Unit)?, val growCorner: Float, val focusBefore: View?)
+    private var under: Under? = null
+
+    private fun close(): Boolean {
         val overlay = current ?: return false
         current = null
         // The keyboard goes with the sheet that was typed into.
-        root.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-            .hideSoftInputFromWindow(root.windowToken, 0)
+        Ui.hideKeyboard(root)
         setUnderlyingFocusable(true)
         // With the keypad, the highlight goes back where it was, instead of vanishing or landing
         // on whatever Android finds first. (An option that moves it, like Move, does so after this.)
@@ -135,7 +149,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             val corners = Corners(grow)
             grow.animate().translationX(dx).translationY(dy).scaleX(scale).scaleY(scale)
                 .setUpdateListener { corners.update() }
-                .setDuration(SHRINK_MS).setInterpolator(DecelerateInterpolator(1.5f)).start()
+                .setDuration(SHRINK_MS).setInterpolator(Motion.settle).start()
             siblings(grow).forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(SHRINK_MS / 3).start() }
             // Gone only once it's back on the folder, which then shows its apps again (onClosed).
             fadeBackdrop(overlay, 255, 0, SHRINK_MS) {
@@ -149,6 +163,15 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         }
         onClosed?.invoke()
         onClosed = null
+        under?.let { back ->
+            under = null
+            current = back.overlay
+            onClosed = back.onClosed
+            closedInto = back.closedInto
+            growCorner = back.growCorner
+            focusBefore = back.focusBefore
+            setUnderlyingFocusable(false)
+        }
         return true
     }
 
@@ -232,11 +255,17 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         card.pivotY = if (goesAbove) height.toFloat() else 0f
         card.scaleX = 0.9f
         card.scaleY = 0.9f
-        card.animate().scaleX(1f).scaleY(1f).setDuration(170).setInterpolator(DecelerateInterpolator(2f)).start()
+        card.animate().scaleX(1f).scaleY(1f).setDuration(170).setInterpolator(Motion.settle).start()
 
         // With something lifted, it's seen whole from the first frame (it's what was being held):
         // only the dim and the menu fade in.
-        show(card, scrimAlpha = 0x66, fadeCard = lifted == null)
+        // Taken before the menu replaces whatever's open (a folder the app was held in), which
+        // takes the held thing off the screen with it.
+        val liftedPicture = lifted?.let(PickUp::picture)
+        val liftedInWindow = lifted?.let { rectIn(it, null) }
+        // Opened on an app in a folder, the folder stays open under it.
+        val inFolder = current?.findViewWithTag<View>(CARD)?.let(::growing) != null
+        show(card, scrimAlpha = 0x66, fadeCard = lifted == null, over = inFolder)
         if (lifted != null) {
             card.alpha = 0f
             card.animate().alpha(1f).setDuration(140).start()
@@ -244,10 +273,18 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         val overlay = current as? ViewGroup
         // Exactly over it, measured from the overlay itself (which can sit below the status bar).
         // Held with a finger it's lifted already; held with the keypad it lifts now.
-        if (lifted != null && overlay != null) PickUp.floating(overlay, lifted, rectIn(lifted, overlay), lifted.scaleX).apply {
-            tag = LIFTED
-            elevation = 0f
-            animate().scaleX(liftScale).scaleY(liftScale).setDuration(140).start()
+        if (lifted != null && overlay != null && liftedPicture != null && liftedInWindow != null) {
+            val origin = IntArray(2).also(overlay::getLocationInWindow)
+            val m = PickUp.margin(ctx)
+            val at = Rect(liftedInWindow).apply {
+                offset(-origin[0], -origin[1])
+                inset(-m, -m)
+            }
+            PickUp.floating(overlay, liftedPicture, at, lifted.scaleX).apply {
+                tag = LIFTED
+                elevation = 0f
+                animate().scaleX(liftScale).scaleY(liftScale).setDuration(140).start()
+            }
             // Hidden under its copy: seen through it (a see-through widget card), it'd show twice.
             lifted.alpha = 0f
             heldUnder = lifted
@@ -257,11 +294,11 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
     /** What a menu's lifted copy covers, hidden until the menu closes. */
     private var heldUnder: View? = null
 
-    /** Where [view] is laid out in [parent], at its own size, whatever it's scaled to. */
-    private fun rectIn(view: View, parent: View): Rect {
+    /** Where [view] is laid out in [parent] (or the window), at its own size, whatever it's scaled to. */
+    private fun rectIn(view: View, parent: View?): Rect {
         // Android gives its corner as scaled; its middle stays put as it's scaled.
         val at = IntArray(2).also(view::getLocationInWindow)
-        val origin = IntArray(2).also(parent::getLocationInWindow)
+        val origin = IntArray(2).also { parent?.getLocationInWindow(it) }
         val cx = at[0] - origin[0] + view.width * view.scaleX / 2f
         val cy = at[1] - origin[1] + view.height * view.scaleY / 2f
         val x = Math.round(cx - view.width / 2f)
@@ -298,9 +335,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                 ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (info != null) {
-                addView(ImageView(ctx).apply {
-                    setImageResource(R.drawable.ic_info)
-                    imageTintList = android.content.res.ColorStateList.valueOf(p.textSecondary)
+                addView(Components.icon(ctx, R.drawable.ic_info, p.textSecondary).apply {
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                     val inset = dp(9)
                     setPadding(inset, inset, inset, inset)
@@ -311,7 +346,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                     setOnClickListener {
                         dismiss()
                         info()
-                    }
+                }
                 }, LinearLayout.LayoutParams(dp(38), dp(38)))
             }
         }
@@ -360,7 +395,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                     marginStart = dp(Ui.SPACE_M)
                 }
             })
-            if (item.badge) addView(Components.dot(ctx, p.accent), LinearLayout.LayoutParams(dp(8), dp(8)).apply {
+            if (item.badge) addView(Components.swatch(ctx, p.accent), LinearLayout.LayoutParams(dp(8), dp(8)).apply {
                 marginStart = dp(Ui.SPACE_S)
                 marginEnd = dp(Ui.SPACE_XS)
             })
@@ -391,7 +426,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             clipToOutline = true
             setTag(R.id.sheet, true)
             canDrag = { dy -> dy > 0 && scrollable?.canScrollVertically(-1) != true }
-            onSwipeDown = { dismiss() }
+            onSwipeDown = { back() }
         }
         card.addView(View(ctx).apply {
             background = Ui.rounded(ctx, p.textTertiary, Ui.RADIUS_PILL)
@@ -432,20 +467,48 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         }
         card.translationY = maxHeight.toFloat() / 2
         card.alpha = 0f
-        card.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(DecelerateInterpolator(2f)).start()
+        card.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(Motion.settle).start()
 
         this.onClosed = onClosed
         show(card, scrimAlpha = 0x80)
     }
 
-    /** A sheet with one text field and a Save button (or [action]), for naming things or searching. */
+    /**
+     * Asks before doing something: [message], then [action] (red when it can't be undone, [danger])
+     * and [keep], which only closes the sheet. With no [keep], it's an explanation with one way on.
+     */
+    fun confirm(title: String, message: String, action: String, keep: String? = "Cancel", danger: Boolean = true, onConfirm: () -> Unit) {
+        val p = palette()
+        val ctx = root.context
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
+            addView(TextView(ctx).apply {
+                text = message
+                style(TextStyle.Body, p.textSecondary)
+                setLineSpacing(0f, 1.2f)
+            })
+            addView(Components.pillButton(ctx, action, if (danger) p.danger else p.accent, p.onAccent) {
+                dismiss()
+                onConfirm()
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
+            if (keep != null) addView(Components.pillButton(ctx, keep, p.surfaceHigh, p.text) { dismiss() },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_S) })
+        }
+        showSheet(title, column)
+    }
+
     /** Like [showInput], but saving an empty field is allowed (it clears the value). */
-    /** With [saveOnClose], what's typed is kept however the sheet closes, not only with the button. */
     fun showInputAllowingEmpty(title: String, value: String, hint: String, saveOnClose: Boolean = false, onSave: (String) -> Unit) =
         showInput(title, value, hint, allowEmpty = true, saveOnClose = saveOnClose, onSave = onSave)
 
+    /**
+     * A sheet with one text field and a Save button (or [action]), for naming things or searching.
+     * With [saveOnClose], what's typed is kept however the sheet closes, not only with the button.
+     * [other] is a second button, before Save, that saves its text instead (an app's own name).
+     */
     fun showInput(title: String, value: String, hint: String, allowEmpty: Boolean = false, action: String = "Save",
-                  saveOnClose: Boolean = false, onSave: (String) -> Unit) {
+                  saveOnClose: Boolean = false, other: Pair<String, String>? = null, onSave: (String) -> Unit) {
         val p = palette()
         val ctx = root.context
         val field = android.widget.EditText(ctx).apply {
@@ -475,6 +538,12 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
             addView(LinearLayout(ctx).apply {
                 gravity = Gravity.END
+                other?.let { (label, text) ->
+                    addView(Components.pillButton(ctx, label, p.surfaceHigh, p.text) {
+                        field.setText(text)
+                        save()
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)).apply { marginEnd = dp(Ui.SPACE_S) })
+                }
                 addView(Components.pillButton(ctx, action, p.accent, p.onAccent) { save() },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -514,7 +583,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             card.scaleX = 0.9f
             card.scaleY = 0.9f
             card.alpha = 0f
-            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(DecelerateInterpolator(2f)).start()
+            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(Motion.settle).start()
         } else {
             // Drawn only once it's measured, already shrunk onto the folder.
             card.alpha = 0f
@@ -526,7 +595,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                     val corners = Corners(grow)
                     grow.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
                         .setUpdateListener { corners.update() }
-                        .setDuration(GROW_MS).setInterpolator(DecelerateInterpolator(2f)).start()
+                        .setDuration(GROW_MS).setInterpolator(Motion.settle).start()
                     corners.update()
                     siblings(grow).forEach { rest ->
                         rest.alpha = 0f
@@ -609,9 +678,18 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         return Triple(target.exactCenterX() - cx, target.exactCenterY() - cy, target.width().toFloat() / view.width.coerceAtLeast(1))
     }
 
-    private fun show(card: View, scrimAlpha: Int = 0, scrimColor: Int = scrimAlpha shl 24, fadeCard: Boolean = true) {
+    private fun show(card: View, scrimAlpha: Int = 0, scrimColor: Int = scrimAlpha shl 24, fadeCard: Boolean = true, over: Boolean = false) {
         // One overlay replacing another keeps what had the highlight before the first.
         if (current == null) focusBefore = root.findFocus()
+        val below = current
+        if (over && below != null) {
+            // Kept open under this one (a folder, under a menu on one of its apps).
+            under = Under(below, onClosed, closedInto, growCorner, focusBefore)
+            onClosed = null
+            closedInto = null
+            current = null
+            focusBefore = root.findFocus()
+        }
         if (current != null) {
             root.removeView(current)
             current = null
@@ -627,7 +705,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             alpha = 0f
             isClickable = true
             isFocusable = false
-            setOnClickListener { dismiss() }
+            setOnClickListener { back() }
             addView(card)
         }
         root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

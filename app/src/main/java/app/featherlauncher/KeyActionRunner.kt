@@ -15,7 +15,6 @@ import android.net.Uri
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.KeyEvent
-import android.widget.Toast
 
 /** Does what a key shortcut asks. Global actions (recent apps, lock) need the running [service]. */
 object KeyActionRunner {
@@ -34,7 +33,7 @@ object KeyActionRunner {
             ActionType.APP_ACTION -> {
                 val pkg = ComponentName.unflattenFromString(action.value ?: return)?.packageName ?: return
                 if (!Shortcuts(context).start(pkg, action.id ?: return)) {
-                    Toast.makeText(context, "That action isn't available anymore", Toast.LENGTH_SHORT).show()
+                    context.toast("That action isn't available anymore")
                 }
             }
             ActionType.CALL -> {
@@ -63,7 +62,7 @@ object KeyActionRunner {
                 val audio = context.getSystemService(AudioManager::class.java)
                 val vibrate = audio.ringerMode == AudioManager.RINGER_MODE_NORMAL
                 runCatching { audio.ringerMode = if (vibrate) AudioManager.RINGER_MODE_VIBRATE else AudioManager.RINGER_MODE_NORMAL }
-                Toast.makeText(context, if (vibrate) "Vibrate" else "Ring", Toast.LENGTH_SHORT).show()
+                context.toast(if (vibrate) "Vibrate" else "Ring")
             }
             ActionType.PLAY_PAUSE -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             ActionType.NEXT_TRACK -> mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT)
@@ -98,12 +97,12 @@ object KeyActionRunner {
     private fun switchKeyboard(context: Context, service: AccessibilityService?) {
         val imm = context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
         val keyboards = imm.enabledInputMethodList
-        if (keyboards.size < 2) return Toast.makeText(context, "Only one keyboard is turned on", Toast.LENGTH_SHORT).show()
+        if (keyboards.size < 2) return context.toast("Only one keyboard is turned on")
         val current = android.provider.Settings.Secure.getString(context.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
         val next = keyboards[(keyboards.indexOfFirst { it.id == current } + 1) % keyboards.size]
         val switched = service?.softKeyboardController?.switchToInputMethod(next.id) == true
         if (switched) {
-            Toast.makeText(context, next.loadLabel(context.packageManager), Toast.LENGTH_SHORT).show()
+            context.toast(next.loadLabel(context.packageManager))
         } else {
             // Without the service (or if the phone refuses), fall back to the system's keyboard list.
             imm.showInputMethodPicker()
@@ -130,7 +129,7 @@ object KeyActionRunner {
         }
         val id = camera.cameraIdList.firstOrNull {
             camera.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-        } ?: return Toast.makeText(context, "This phone has no flashlight", Toast.LENGTH_SHORT).show()
+        } ?: return context.toast("This phone has no flashlight")
         runCatching { camera.setTorchMode(id, !torchOn) }
     }
 
@@ -138,7 +137,7 @@ object KeyActionRunner {
         try {
             context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (e: Exception) {
-            Toast.makeText(context, "Nothing on this phone can do that", Toast.LENGTH_SHORT).show()
+            context.toast("Nothing on this phone can do that")
         }
     }
 }

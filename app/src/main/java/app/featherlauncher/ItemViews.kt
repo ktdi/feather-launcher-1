@@ -98,6 +98,8 @@ class AppIconView(context: Context, val item: HomeItem) : LinearLayout(context) 
         const val NAME_SP = 12f
         /** The shade over a pressed icon. */
         const val PRESSED = 0x40000000
+        /** Where something being dragged will land: the same faint square on the home screen and in the app list. */
+        const val LANDING = 0x33FFFFFF
         const val NAME_PADDING = 4
 
         /** The letter spacing for [name] in [room] px: a little closer when that makes it fit. */
@@ -465,7 +467,23 @@ class AppIcon(context: Context) : ImageView(context) {
             invalidate()
         }
 
+    /** Where the app being dragged will land: only a faint square in its place, as on the home screen. */
+    var landing = false
+        set(value) {
+            if (field == value) return
+            field = value
+            invalidate()
+        }
+
     override fun onDraw(canvas: android.graphics.Canvas) {
+        if (landing) {
+            val size = (width - paddingLeft - paddingRight).toFloat()
+            val radius = AppIconView.shape.corner * size
+            shade.color = AppIconView.LANDING
+            canvas.drawRoundRect(paddingLeft.toFloat(), paddingTop.toFloat(), paddingLeft + size, paddingTop + size, radius, radius, shade)
+            shade.color = AppIconView.PRESSED
+            return
+        }
         super.onDraw(canvas)
         if (!isPressed || lifted) return
         canvas.save()
@@ -477,5 +495,62 @@ class AppIcon(context: Context) : ImageView(context) {
     override fun drawableStateChanged() {
         super.drawableStateChanged()
         invalidate()
+    }
+
+    // Its badges are drawn on top; a landing spot has none.
+    override fun onDrawForeground(canvas: android.graphics.Canvas) {
+        if (!landing) super.onDrawForeground(canvas)
+    }
+}
+
+/**
+ * An app as a tile, its icon over its name: in the app list and in an open folder alike.
+ * Pressed, its icon darkens, as on the home screen; the keypad highlight rings the whole tile.
+ */
+@android.annotation.SuppressLint("ViewConstructor")
+class AppTile(context: android.content.Context, p: Palette) : LinearLayout(context) {
+    val icon = AppIcon(context).apply { isDuplicateParentStateEnabled = true }
+    val name = TextView(context).apply {
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f)
+        setTextColor(p.onWall)
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setPadding(0, Ui.dp(context, 8), 0, 0)
+    }
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        val pad = Ui.dp(context, 4)
+        setPadding(pad, Ui.dp(context, 10), pad, Ui.dp(context, 10))
+        // The notification badge hangs off the icon's corner.
+        clipChildren = false
+        clipToPadding = false
+        foreground = Ui.focusRing(context, Ui.RADIUS_L, p.onWall)
+        isFocusable = true
+        addView(icon, LayoutParams(Ui.dp(context, SIZE), Ui.dp(context, SIZE)))
+        addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    /** Where the app being dragged will land: its icon's place as a faint square, without its name. */
+    var landing = false
+        set(value) {
+            field = value
+            icon.landing = value
+            name.visibility = if (value) INVISIBLE else VISIBLE
+        }
+
+    /** Shows [app]: its [picture] with its marks (locked, new, notifications), and its [label]. */
+    fun show(picture: android.graphics.Bitmap?, locked: Boolean, isNew: Boolean, badge: Int, label: CharSequence) {
+        icon.setImageBitmap(picture)
+        IconBadges.apply(icon, locked, isNew, SIZE, badge)
+        name.text = label
+    }
+
+    companion object {
+        /** The icon's size (dp). */
+        const val SIZE = 54
     }
 }

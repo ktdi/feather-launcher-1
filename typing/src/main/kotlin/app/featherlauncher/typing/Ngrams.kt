@@ -93,8 +93,7 @@ class Ngrams(private val bytes: ByteBuffer) {
         private const val QUANT = 16.0
 
         /** A context word as it's looked up: small letters, plain forms, no joiners. */
-        fun key(word: String): String = if (word == START) word else
-            buildString(word.length) { for (c in word) if (!Letters.isJoiner(c)) append(Letters.fold(c).lowercaseChar()) }
+        fun key(word: String): String = if (word == START) word else Letters.key(word)
 
         /** FNV-1a, 64 bits. */
         fun hash(s: String): Long {

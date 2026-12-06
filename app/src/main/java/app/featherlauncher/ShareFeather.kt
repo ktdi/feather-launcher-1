@@ -66,8 +66,7 @@ class ShareFeather(private val s: SettingsActivity) {
         })
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, R.drawable.ic_message, "Send a link", subtitle = "For a phone with internet",
-                inset = Ui.SPACE_L) { sendLink(s) },
+            Components.row(s, p, R.drawable.ic_message, "Send a link", subtitle = "For a phone with internet") { sendLink(s) },
         )))
         content.addView(s.heading(p, "On their phone"))
         listOf(

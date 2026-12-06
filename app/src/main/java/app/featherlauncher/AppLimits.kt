@@ -246,15 +246,6 @@ class AppLimits private constructor(context: Context) {
             )
         }
 
-        internal fun dayStart(now: Long, plusDays: Int): Long = Calendar.getInstance().apply {
-            timeInMillis = now
-            add(Calendar.DAY_OF_YEAR, plusDays)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
-
         /** [minutes] after midnight by the clock, [plusDays] days from the day [now] falls on. */
         internal fun timeOn(now: Long, plusDays: Int, minutes: Int): Long = Calendar.getInstance().apply {
             timeInMillis = dayStart(now, plusDays)

@@ -331,10 +331,7 @@ class NotificationsWidget(context: Context, item: HomeItem) : CardWidget(context
             text = note.whenText()
             if (timeless) visibility = View.GONE
         }
-        private val more = ImageView(context).apply {
-            setImageResource(R.drawable.ic_chevron_right)
-            imageTintList = ColorStateList.valueOf(WidgetStyle.onCardQuiet())
-        }
+        private val more = Components.icon(context, R.drawable.ic_chevron_right, WidgetStyle.onCardQuiet())
         /** Whether a tap opens it up, rather than opening its app. */
         private var opens = note.expandable
 
@@ -716,8 +713,7 @@ object NotificationsSheet {
             } else {
                 addView(TextView(ctx).apply {
                     text = words
-                    style(TextStyle.Label, p.text)
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+                    style(TextStyle.Button, p.text)
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER

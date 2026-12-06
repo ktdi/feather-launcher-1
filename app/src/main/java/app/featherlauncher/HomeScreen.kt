@@ -54,7 +54,7 @@ class HomeScreen(
         fun showAppInfo(entry: AppEntry)
         fun closeDrawer(animate: Boolean)
         /** An app dragged from the app list is taken back there, still being dragged. */
-        fun returnToDrawer(entry: AppEntry, x: Float, y: Float)
+        fun returnToDrawer(entry: AppEntry)
         /** Cancels the touch gesture currently going to the views, once a drag takes it over. */
         fun cancelViewTouches()
         /** The home screen's own options (Add widget, Pages, Wallpaper, Settings). */
@@ -81,7 +81,7 @@ class HomeScreen(
         contentDescription = "Home screen"
         setOnFocusChangeListener { v, has -> if (!has) v.isFocusable = false }
         setOnKeyListener { v, code, event ->
-            val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+            val ok = Keys.isOk(code)
             val held = event.action == KeyEvent.ACTION_DOWN && event.isLongPress
             val tapped = event.action == KeyEvent.ACTION_UP && !event.isCanceled
             if (ok && (held || tapped)) {
@@ -89,7 +89,7 @@ class HomeScreen(
                     v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     heldOk = true
                 }
-                val r = rectInRoot(this)
+                val r = rectInWindow(this)
                 overlays.showMenu(null, host.homeMenuItems(), Rect(r.centerX(), r.centerY(), r.centerX(), r.centerY()))
             }
             ok
@@ -585,7 +585,7 @@ class HomeScreen(
             scaleY = 0.85f
             // Its name is drawn by the page, so the page draws again as it fades in.
             animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(120).setDuration(260)
-                .setInterpolator(DecelerateInterpolator(2f)).setUpdateListener { (parent as? View)?.invalidate() }.start()
+                .setInterpolator(Motion.settle).setUpdateListener { (parent as? View)?.invalidate() }.start()
         }
     }
 
@@ -697,7 +697,7 @@ class HomeScreen(
      * when it's opened from the keypad: a finger drags instead.
      */
     fun showItemMenu(item: HomeItem, view: View) {
-        val anchor = rectInRoot(view)
+        val anchor = rectInWindow(view)
         val held = PickUp.lifted(view)
         val move = MenuItem("Move", R.drawable.ic_move) { startKeyMove(item) }.takeIf { !view.isInTouchMode }
         when (item.type) {
@@ -756,51 +756,13 @@ class HomeScreen(
     }
 
     /** A sheet with the name in a field; saving an empty name goes back to the app's own. */
-    private fun rename(item: HomeItem, defaultName: String) {
-        val p = palette()
-        val field = android.widget.EditText(activity).apply {
-            setText(item.label ?: defaultName)
-            selectAll()
-            setSingleLine()
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            style(TextStyle.Body, p.text)
-            setHintTextColor(p.textTertiary)
-            hint = defaultName
-            Ui.cursor(this, p.text)
-            background = Ui.rounded(activity, p.surfaceHigh, Ui.RADIUS_M)
-            setPadding(dp(Ui.SPACE_L), 0, dp(Ui.SPACE_L), 0)
-        }
-        fun save() {
-            val name = field.text.toString().trim()
+    private fun rename(item: HomeItem, defaultName: String) =
+        overlays.showInput("Rename", item.label ?: defaultName, defaultName, allowEmpty = true,
+            other = ("Use app's name" to defaultName).takeIf { item.type == HomeItem.Type.APP }) { name ->
             item.label = name.takeIf { it.isNotEmpty() && it != defaultName }
             workspace.save()
             bindAll()
-            overlays.dismiss()
         }
-        field.setOnEditorActionListener { _, _, _ -> save(); true }
-        val column = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
-            addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.END
-                if (item.type == HomeItem.Type.APP) {
-                    addView(pillButton("Use app's name", p.surfaceHigh, p.text) {
-                        field.setText(defaultName)
-                        save()
-                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)).apply { marginEnd = dp(Ui.SPACE_S) })
-                }
-                addView(pillButton("Save", p.accent, p.onAccent) { save() },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(Ui.SPACE_M)
-            })
-        }
-        overlays.showSheet("Rename", column)
-        field.requestFocus()
-        field.post { Ui.showKeyboard(field) }
-    }
 
     // region Folders
 
@@ -813,25 +775,7 @@ class HomeScreen(
         val fill = if (item.inDock) palette().folderPanel else palette().folderFill
         val from = listOf(prefs.iconShape, fill, dp(64)) + icons.map { it?.let(System::identityHashCode) }
         folderIcons[item.id]?.let { (drawnFrom, bitmap) -> if (drawnFrom == from) return bitmap }
-        return drawFolderIcon(icons, fill).also { folderIcons[item.id] = from to it }
-    }
-
-    private fun drawFolderIcon(icons: List<Bitmap?>, fill: Int): Bitmap {
-        val size = dp(64)
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawPath(prefs.iconShape.path(size.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
-        val pad = size * 0.17f
-        val gap = size * 0.07f
-        val mini = (size - 2 * pad - gap) / 2
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        icons.forEachIndexed { i, icon ->
-            if (icon == null) return@forEachIndexed
-            val x = pad + (i % 2) * (mini + gap)
-            val y = pad + (i / 2) * (mini + gap)
-            canvas.drawBitmap(icon, null, RectF(x, y, x + mini, y + mini), paint)
-        }
-        return bitmap
+        return prefs.iconShape.folder(dp(64), fill, icons).also { folderIcons[item.id] = from to it }
     }
 
     /** Puts [key] into [target]: into it if it's a folder, or makes a new folder from two apps. */
@@ -854,10 +798,7 @@ class HomeScreen(
     private fun putInFolder(item: HomeItem, entry: AppEntry) {
         val folders = workspace.items.filter { it.type == HomeItem.Type.FOLDER }
         val options = folders.map { (it.label ?: FOLDER_NAME) to ImageView(activity).apply { setImageBitmap(folderIcon(it)) } } +
-            ("New folder" to ImageView(activity).apply {
-                setImageResource(R.drawable.ic_add)
-                imageTintList = android.content.res.ColorStateList.valueOf(palette().text)
-            })
+            ("New folder" to Components.icon(activity, R.drawable.ic_add, palette().text))
         Components.choiceSheet(activity, palette(), overlays, "Put ${item.label ?: entry.label} in", options, -1) { i ->
             workspace.items.remove(item)
             views.remove(item.id)?.let { (it.parent as? ViewGroup)?.removeView(it) }
@@ -938,9 +879,9 @@ class HomeScreen(
             clipChildren = false
             addView(stack, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
-        icon.setImageBitmap(drawFolderIcon(emptyList(), fill))
+        icon.setImageBitmap(prefs.iconShape.folder(dp(64), fill, emptyList()))
         // Out of the folder as drawn, inside the room around it for the press highlight.
-        val from = rectInRoot(icon).apply { inset(icon.paddingLeft, icon.paddingTop) }
+        val from = rectInWindow(icon).apply { inset(icon.paddingLeft, icon.paddingTop) }
         overlays.showPanel(panel, p.searchScrim, from = from, fromCorner = prefs.iconShape.corner * from.width(), grow = card) {
             icon.setImageBitmap(folderIcon(item))
         }
@@ -951,62 +892,35 @@ class HomeScreen(
     }
 
     private fun folderTile(folder: HomeItem, entry: AppEntry, p: Palette): View {
-        val icon = ImageView(activity).apply {
-            setImageBitmap(repo.icon(entry))
-            IconBadges.apply(this, AppLimits.get(activity).isLocked(entry.packageName), NewApps.get(activity).isNew(entry), 54,
-                prefs.badgeCount(entry.packageName))
-        }
-        return LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(4), dp(Ui.SPACE_S), dp(4), dp(Ui.SPACE_S))
-            // The notification badge hangs off the icon's corner.
-            clipChildren = false
-            clipToPadding = false
-            background = Ui.pressable(activity, Ui.RADIUS_M)
-            isFocusable = true
-            addView(icon, LinearLayout.LayoutParams(dp(54), dp(54)))
-            addView(TextView(activity).apply {
-                text = entry.label
-                style(TextStyle.Caption, p.onWall)
-                typeface = android.graphics.Typeface.DEFAULT
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, 0)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // The same tile as in the app list.
+        return AppTile(activity, p).apply {
+            show(repo.icon(entry), AppLimits.get(activity).isLocked(entry.packageName), NewApps.get(activity).isNew(entry),
+                prefs.badgeCount(entry.packageName), entry.label)
             setOnClickListener {
                 overlays.dismiss()
                 host.launch(entry, icon)
             }
             setOnLongClickListener {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                drag.arm(DragSource(null, entry, icon, folder, from = rectInRoot(icon)))
-                overlays.showMenu(entry.label, listOf(
-                    MenuItem("Move out of folder", R.drawable.ic_home) {
+                // As everywhere: it lifts, then its menu or a drag ([PickUp]); held with the keypad, its menu.
+                fun menu() = overlays.showMenu(entry.label, listOf(
+                    shortcuts.menuItems(entry),
+                    listOf(MenuItem("Move out of folder", R.drawable.ic_home) {
                         removeFromFolder(folder, entry.key)
                         workspace.save()
                         addApp(entry)
-                    },
-                ), rectInRoot(icon), repo.icon(entry)) { host.showAppInfo(entry) }
+                    }),
+                ), rectInWindow(icon), repo.icon(entry), lifted = icon) { host.showAppInfo(entry) }
+                if (isInTouchMode) {
+                    drag.arm(DragSource(null, entry, icon, folder, from = rectInWindow(icon)))
+                    pickUp.hold(icon) { menu() }
+                } else menu()
                 true
             }
         }
     }
 
     // endregion
-
-    private fun pillButton(text: String, fill: Int, color: Int, onClick: () -> Unit) = TextView(activity).apply {
-        this.text = text
-        gravity = Gravity.CENTER
-        style(TextStyle.Label, color)
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
-        setPadding(dp(Ui.SPACE_L + 4), 0, dp(Ui.SPACE_L + 4), 0)
-        background = Ui.rounded(activity, fill, Ui.RADIUS_PILL)
-        foreground = Ui.pressable(activity, Ui.RADIUS_PILL)
-        isFocusable = true
-        setOnClickListener { onClick() }
-    }
 
     private fun clockName(item: HomeItem) = FeatherKind.of(item).label
 
@@ -1075,28 +989,8 @@ class HomeScreen(
 
     /** A key while moving with the keypad. Returns true: every key is the move's while it lasts. */
     fun keyMove(event: KeyEvent): Boolean {
-        val down = event.action == KeyEvent.ACTION_DOWN
-        resize?.let { frame ->
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (down) frame.step(-1, 0)
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) frame.step(1, 0)
-                KeyEvent.KEYCODE_DPAD_UP -> if (down) frame.step(0, -1)
-                KeyEvent.KEYCODE_DPAD_DOWN -> if (down) frame.step(0, 1)
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BACK ->
-                    if (!down && !event.isCanceled) finishResize()
-            }
-            return true
-        }
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (down) drag.keyStep(-1, 0)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) drag.keyStep(1, 0)
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) drag.keyStep(0, -1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) drag.keyStep(0, 1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU ->
-                if (!down && !event.isCanceled) drag.keyDrop()
-            KeyEvent.KEYCODE_BACK -> if (!down && !event.isCanceled) drag.keyCancel()
-        }
-        return true
+        resize?.let { frame -> return Keys.move(event, frame::step, { finishResize() }) }
+        return Keys.move(event, drag::keyStep, drag::keyDrop, drag::keyCancel)
     }
 
     /** The rest of a touch that ended a keypad move. */
@@ -1118,7 +1012,7 @@ class HomeScreen(
             drag.downY = ev.y
         }
         // The gesture that long-pressed an item can still turn into a drag.
-        if (drag.isArmed || drag.active) return drag.handle(ev)
+        if (pickUp.isArmed) return pickUp.handle(ev, ev.x, ev.y)
         resize?.let { return it.handle(ev) }
         return false
     }
@@ -1130,14 +1024,9 @@ class HomeScreen(
     fun armOtherWidget(info: android.appwidget.AppWidgetProviderInfo, preview: View, w: Int, h: Int) =
         drag.arm(DragSource(null, null, preview, other = OtherWidget(info, w, h)))
 
-    /** Lets a long-pressed app in the app list be dragged onto the home screen. */
-    fun armFromDrawer(entry: AppEntry, row: View) = drag.arm(DragSource(null, entry, row))
-
     /** Takes over a drag that started in the app list; it continues from the finger's next move. */
     fun continueDragFromDrawer(entry: AppEntry, row: View) {
-        drag.arm(DragSource(null, entry, row))
-        drag.downX = -10_000f
-        drag.downY = -10_000f
+        drag.armMoving(DragSource(null, entry, row))
     }
 
     /** An icon is being (or about to be) dragged, or a widget resized: swipes must leave it alone. */
@@ -1155,7 +1044,7 @@ class HomeScreen(
 
     private class OtherWidget(val info: android.appwidget.AppWidgetProviderInfo, val w: Int, val h: Int)
 
-    private inner class Drag {
+    private inner class Drag : PickUp.Drag {
         var downX = 0f
         var downY = 0f
         var active = false
@@ -1170,12 +1059,19 @@ class HomeScreen(
         private var dockArranged = false
         private var lastX = 0f
         private var lastY = 0f
-        private val slop = ViewConfiguration.get(activity).scaledTouchSlop * 1.5f
 
         val isArmed get() = source != null
 
+        /** [source] is held: moved, it's dragged ([PickUp] follows the touch). */
         fun arm(source: DragSource) {
             this.source = source
+            pickUp.arm(this, downX, downY)
+        }
+
+        /** Handed over from the app list mid-touch: it's dragged from the next move. */
+        fun armMoving(source: DragSource) {
+            this.source = source
+            pickUp.armMoving(this)
         }
 
         /** Where the keypad has moved the item to (page, column, row); null when not moving by keypad. */
@@ -1183,18 +1079,15 @@ class HomeScreen(
         val isKeyMoving get() = keyCell != null
 
         fun startKeys(item: HomeItem, view: View) {
-            val r = rectInRoot((view as? AppIconView)?.iconView ?: view)
+            val r = rectInWindow((view as? AppIconView)?.iconView ?: view)
             downX = r.exactCenterX()
             downY = r.exactCenterY()
             val src = DragSource(item, null, view)
             source = src
-            val now = android.os.SystemClock.uptimeMillis()
-            val ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, downX, downY, 0)
-            start(src, ev)
-            ev.recycle()
+            start(src, downX, downY)
             keyCell = Triple(item.page, item.x, item.y)
             showKeyCell()
-            android.widget.Toast.makeText(activity, "Use arrows to move. OK to place, Back to cancel.", android.widget.Toast.LENGTH_SHORT).show()
+            activity.toast("Use arrows to move. OK to place, Back to cancel.")
         }
 
         fun keyStep(dx: Int, dy: Int) {
@@ -1254,7 +1147,7 @@ class HomeScreen(
             applyReorder()
             val (page, x, y) = target ?: cell
             val cells = containerFor(page)
-            val origin = rectInRoot(cells)
+            val origin = rectInWindow(cells)
             val r = cells.cellRect(Rect(x, y, x + w, y + h))
             // An icon, or a widget's card, sits above its name in the cells.
             val lift = cells.iconOffset
@@ -1262,7 +1155,7 @@ class HomeScreen(
             val vw = view.width.takeIf { it > 0 } ?: view.layoutParams.width
             val vh = view.height.takeIf { it > 0 } ?: view.layoutParams.height
             view.animate().x(origin.left + r.exactCenterX() - vw / 2f).y(origin.top + r.exactCenterY() - lift - vh / 2f)
-                .setDuration(150).setInterpolator(DecelerateInterpolator(2f)).start()
+                .setDuration(150).setInterpolator(Motion.settle).start()
         }
 
         fun keyDrop() {
@@ -1290,41 +1183,23 @@ class HomeScreen(
             root.postDelayed({ settleOn(item) }, 320)
         }
 
-        fun handle(ev: MotionEvent): Boolean {
-            val src = source ?: return false
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    if (!active && hypot(ev.x - downX, ev.y - downY) > slop) {
-                        // Its picture takes over, lifted as it's held.
-                        pickUp.cancel()
-                        start(src, ev)
-                    }
-                    if (active) move(ev.x, ev.y)
-                }
-                MotionEvent.ACTION_UP -> {
-                    val wasActive = active
-                    if (active) drop() else pickUp.letGo()
-                    source = null
-                    return wasActive
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    if (active) cancel()
-                    pickUp.cancel(animate = true)
-                    source = null
-                }
-            }
-            return active
+        override fun start(x: Float, y: Float) {
+            start(source ?: return, x, y)
+        }
+
+        override fun ended() {
+            source = null
         }
 
         private val w get() = source?.item?.w ?: source?.kind?.w ?: source?.other?.w ?: 1
         private val h get() = source?.item?.h ?: source?.kind?.height(cellSizeDp().second) ?: source?.other?.h ?: 1
 
-        private fun start(src: DragSource, ev: MotionEvent) {
+        private fun start(src: DragSource, x: Float, y: Float) {
             active = true
             // A widget's picture is taken from the widget list before it closes, and where an
             // app in a folder is before the folder closes: once it's closing, it's gone or moving.
-            val listShot = if (src.kind != null || src.other != null) PickUp.picture(src.view) to rectInRoot(src.view).apply { inset(-PickUp.margin(activity), -PickUp.margin(activity)) } else null
-            val inFolder = src.from ?: src.folder?.let { rectInRoot(src.view) }
+            val listShot = if (src.kind != null || src.other != null) PickUp.picture(src.view) to rectInWindow(src.view).apply { inset(-PickUp.margin(activity), -PickUp.margin(activity)) } else null
+            val inFolder = src.from ?: src.folder?.let { rectInWindow(src.view) }
             overlays.dismiss()
             finishResize()
             host.cancelViewTouches()
@@ -1335,7 +1210,7 @@ class HomeScreen(
                 val shot = (src.view as? AppIconView)?.iconView ?: src.view
                 bitmap = PickUp.picture(shot)
                 // With the room around it for its badge.
-                origin = rectInRoot(shot).apply { inset(-PickUp.margin(activity), -PickUp.margin(activity)) }
+                origin = rectInWindow(shot).apply { inset(-PickUp.margin(activity), -PickUp.margin(activity)) }
                 src.view.visibility = View.INVISIBLE
             } else if (listShot != null) {
                 bitmap = listShot.first
@@ -1346,27 +1221,27 @@ class HomeScreen(
                     origin = inFolder
                 } else {
                     val size = dp(AppIconView.ICON)
-                    origin = Rect(ev.x.toInt() - size / 2, ev.y.toInt() - size / 2, ev.x.toInt() + size / 2, ev.y.toInt() + size / 2)
+                    origin = Rect(x.toInt() - size / 2, y.toInt() - size / 2, x.toInt() + size / 2, y.toInt() + size / 2)
                     host.closeDrawer(false)
                 }
             }
             // Hold the icon where the finger first pressed it, so it stays under the finger.
             val fromPress = src.item != null || src.folder != null || src.kind != null || src.other != null
-            grabX = (if (fromPress) downX else ev.x) - origin.left
-            grabY = (if (fromPress) downY else ev.y) - origin.top
+            grabX = (if (fromPress) downX else x) - origin.left
+            grabY = (if (fromPress) downY else y) - origin.top
             // As big as it's lifted for its menu: by its own size, without the room around it.
             val pictured = src.item != null || listShot != null
             val room = if (pictured) 2 * PickUp.margin(activity) else 0
             val scale = PickUp.scale(activity, origin.width() - room, origin.height() - room)
             // Lifted from the first frame, as it was held (and as its menu showed it, if that opened).
             dragView = PickUp.floating(root, bitmap, origin, scale).apply {
-                x = ev.x - grabX
-                y = ev.y - grabY
+                this.x = x - grabX
+                this.y = y - grabY
             }
             showEdgeZones(fromDrawer = src.entry != null && src.folder == null)
         }
 
-        private fun move(x: Float, y: Float) {
+        override fun move(x: Float, y: Float) {
             lastX = x
             lastY = y
             val view = dragView ?: return
@@ -1395,7 +1270,7 @@ class HomeScreen(
             }
 
             // Turned off, the dock is no place to drop; the page reaches down to its margin.
-            val dockRect = if (dock.isShown) rectInRoot(dock) else Rect(0, root.height, root.width, root.height)
+            val dockRect = if (dock.isShown) rectInWindow(dock) else Rect(0, root.height, root.width, root.height)
             val inDock = dockRect.contains(x.toInt(), y.toInt())
             // The dock lights up with an outline while the item is over it.
             // Only when it changes: a new fade on every move kept one running all through the drag.
@@ -1419,7 +1294,7 @@ class HomeScreen(
             }
             if (page == Workspace.DOCK) return moveOverDock(view)
             val cells = containerFor(page)
-            val origin = rectInRoot(cells)
+            val origin = rectInWindow(cells)
             val centerX = view.x + view.width / 2f - origin.left - cells.originX
             // The picture sits above its name: its cells are centered half the name lower.
             val centerY = view.y + view.height / 2f + cells.iconOffset - origin.top - cells.originY
@@ -1465,8 +1340,8 @@ class HomeScreen(
          */
         private fun showEdgeZones(fromDrawer: Boolean) {
             val outline = 0xFFFFFFFF.toInt()
-            val box = rectInRoot(pages)
-            val dockBox = rectInRoot(dock)
+            val box = rectInWindow(pages)
+            val dockBox = rectInWindow(dock)
             val gap = dp(EDGE_GAP)
             // Just the page: the dots under it aren't part of it. The same outline as the keypad's.
             val page = pageBounds()
@@ -1484,7 +1359,7 @@ class HomeScreen(
                 topMargin = top
                 if (gravity == Gravity.END) rightMargin = sliver - dp(80) else leftMargin = sliver - dp(80)
             })
-            val dockBox0 = rectInRoot(dock)
+            val dockBox0 = rectInWindow(dock)
             dockOutlineTarget = 0f
             dockOutline = View(activity).apply {
                 background = android.graphics.drawable.GradientDrawable().apply {
@@ -1513,11 +1388,11 @@ class HomeScreen(
         private fun overSide(zone: DropZone?, x: Float, y: Float, end: Boolean): Boolean {
             if (zone == null || zone.visibility != View.VISIBLE) return false
             val edge = dp(EDGE_HIT)
-            val box = rectInRoot(pages)
-            return y > box.top && y < rectInRoot(dock).top && if (end) x > root.width - edge else x < edge
+            val box = rectInWindow(pages)
+            return y > box.top && y < rectInWindow(dock).top && if (end) x > root.width - edge else x < edge
         }
 
-        private fun overBottom(y: Float) = bottomZone != null && y >= rectInRoot(dock).bottom - dp(2)
+        private fun overBottom(y: Float) = bottomZone != null && y >= rectInWindow(dock).bottom - dp(2)
 
         /** There's no page to the left of the first. */
         private fun updateLeftZone() {
@@ -1545,7 +1420,8 @@ class HomeScreen(
             dragView = null
             active = false
             source = null
-            host.returnToDrawer(entry, lastX, lastY)
+            pickUp.handOver()
+            host.returnToDrawer(entry)
         }
 
         private var folderTarget: HomeItem? = null
@@ -1579,7 +1455,7 @@ class HomeScreen(
                     (it.type == HomeItem.Type.APP || it.type == HomeItem.Type.FOLDER)
             } ?: return null
             val cells = containerFor(page)
-            val origin = rectInRoot(cells)
+            val origin = rectInWindow(cells)
             val r = cells.cellRect(Rect(col, row, col + 1, row + 1))
             val cx = origin.left + r.exactCenterX()
             val cy = origin.top + r.exactCenterY() - cells.iconOffset
@@ -1598,7 +1474,7 @@ class HomeScreen(
             folderTarget = next
             next?.let {
                 (views[it.id] as? AppIconView)?.iconView?.animate()?.scaleX(1.12f)?.scaleY(1.12f)?.setDuration(150)
-                    ?.setInterpolator(DecelerateInterpolator(2f))?.start()
+                    ?.setInterpolator(Motion.settle)?.start()
                 val cells = containerFor(it.page)
                 cells.dropPreviewIsIcon = true
                 cells.dropPreviewGrow = true
@@ -1628,7 +1504,7 @@ class HomeScreen(
             root.post {
                 val icon = (views[folder.id] as? AppIconView)?.iconView
                 if (icon == null || icon.width == 0) return@post fadeOut()
-                val rect = rectInRoot(icon)
+                val rect = rectInWindow(icon)
                 val w = view.width.takeIf { it > 0 } ?: view.layoutParams.width
                 val h = view.height.takeIf { it > 0 } ?: view.layoutParams.height
                 view.animate().x(rect.exactCenterX() - w / 2f).y(rect.exactCenterY() - h / 2f).scaleX(0.45f).scaleY(0.45f).alpha(0f)
@@ -1787,13 +1663,13 @@ class HomeScreen(
                 val from = cells.cellRect(Rect(item.x, item.y, item.x + 1, item.y + 1))
                 val to = cells.cellRect(Rect(cell.first, cell.second, cell.first + 1, cell.second + 1))
                 view.animate().translationX((to.left - from.left).toFloat()).translationY((to.top - from.top).toFloat()).alpha(1f)
-                    .setDuration(180).setInterpolator(DecelerateInterpolator(2f)).start()
+                    .setDuration(180).setInterpolator(Motion.settle).start()
             }
             if (gone != null && gone !== bumped?.first) views[gone.id]?.let { view ->
                 // Out past the page's edge, as if into the next page.
                 val past = (view.parent as View).width - view.left
                 view.animate().translationX(past.toFloat()).translationY(0f).alpha(0f).setDuration(240)
-                    .setInterpolator(DecelerateInterpolator(2f)).start()
+                    .setInterpolator(Motion.settle).start()
             }
             shifted = next
             bumped = leaving
@@ -1861,7 +1737,7 @@ class HomeScreen(
             root.postDelayed({ if (active && keyCell == null) move(lastX, lastY) }, 300)
         }
 
-        private fun drop() {
+        override fun drop() {
             hideEdgeZones()
             // Released before the hover delay ran: work out the spot now.
             if (hoverCell != null && target?.let { Triple(it.first, it.second, it.third) } != hoverCell) applyReorder()
@@ -1914,7 +1790,7 @@ class HomeScreen(
             val view = dragView ?: return finish()
             if (real == null || real.width == 0) return finish()
             val targetView = (real as? AppIconView)?.iconView ?: real
-            val rect = rectInRoot(targetView)
+            val rect = rectInWindow(targetView)
             // Lands exactly over the icon it becomes, at its size, so nothing jumps when it's swapped in.
             if (bare) rect.set(rect.left + targetView.paddingLeft, rect.top + targetView.paddingTop,
                 rect.right - targetView.paddingRight, rect.bottom - targetView.paddingBottom)
@@ -1924,7 +1800,7 @@ class HomeScreen(
             val h = view.height.takeIf { it > 0 } ?: view.layoutParams.height
             view.animate().x(rect.exactCenterX() - w / 2f).y(rect.exactCenterY() - h / 2f)
                 .scaleX(rect.width() / w.toFloat()).scaleY(rect.height() / h.toFloat()).alpha(1f)
-                .setDuration(200).setInterpolator(DecelerateInterpolator(2f))
+                .setDuration(200).setInterpolator(Motion.settle)
                 .withEndAction { finish() }.start()
         }
 
@@ -1932,7 +1808,7 @@ class HomeScreen(
             dragView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction { finish() }?.start() ?: finish()
         }
 
-        private fun cancel() {
+        override fun cancel() {
             hideEdgeZones()
             clearReorder(commit = false)
             setTarget(null)
@@ -1965,7 +1841,7 @@ class HomeScreen(
             val x = view.x + view.width / 2f
             val y = view.y + view.height / 2f
             val others = workspace.on(Workspace.DOCK).filter { it !== source?.item }.mapNotNull { other ->
-                (views[other.id] as? AppIconView)?.let { other to rectInRoot(it.iconView) }
+                (views[other.id] as? AppIconView)?.let { other to rectInWindow(it.iconView) }
             }
             val near = if (source?.item?.type == HomeItem.Type.FOLDER) null else others.filter { it.first !== source?.folder }
                 .map { (other, r) -> other to hypot(x - r.exactCenterX(), y - r.exactCenterY()) }.minByOrNull { it.second }
@@ -2042,7 +1918,7 @@ class HomeScreen(
                 if (from == null) continue
                 view.animate().cancel()
                 view.translationX = from - view.left
-                view.animate().translationX(0f).setDuration(180).setInterpolator(DecelerateInterpolator(2f)).start()
+                view.animate().translationX(0f).setDuration(180).setInterpolator(Motion.settle).start()
             }
         }
 
@@ -2075,7 +1951,7 @@ class HomeScreen(
         resize = frame
         containerFor(item.page).nameless = view
         if (!view.isInTouchMode) {
-            android.widget.Toast.makeText(activity, "Resize it with the arrows, then press OK", android.widget.Toast.LENGTH_SHORT).show()
+            activity.toast("Resize it with the arrows, then press OK")
         }
     }
 
@@ -2110,7 +1986,7 @@ class HomeScreen(
         /** Around the widget's cells, worked out from them, so the frame moves in the same frame as the widget. */
         private fun bounds(): RectF {
             val cells = containerFor(item.page)
-            val origin = rectInRoot(cells)
+            val origin = rectInWindow(cells)
             val r = cells.widgetRect(Rect(item.x, item.y, item.x + item.w, item.y + item.h), view.getTag(R.id.home_bare) == true)
             r.offset(origin.left, origin.top)
             val inset = dp(2).toFloat()
@@ -2170,7 +2046,7 @@ class HomeScreen(
 
         private fun resizeTo(px: Float, py: Float) {
             val cells = containerFor(item.page)
-            val origin = rectInRoot(cells)
+            val origin = rectInWindow(cells)
             val gx = ((px - origin.left - cells.originX) / cells.cellWidth).roundToInt()
             val gy = ((py - origin.top - cells.originY) / cells.cellHeight).roundToInt()
             var x = item.x
@@ -2223,7 +2099,7 @@ class HomeScreen(
         if (activity.currentFocus === pageTarget && pageTarget.isFocused) {
             when (direction) {
                 View.FOCUS_DOWN -> (itemsOn(pages.currentPage).ifEmpty { itemsOn(Workspace.DOCK) })
-                    .minByOrNull { rectInRoot(it).let { r -> r.top * 10_000 + r.left } }?.requestFocusFromTouch()
+                    .minByOrNull { rectInWindow(it).let { r -> r.top * 10_000 + r.left } }?.requestFocusFromTouch()
                 View.FOCUS_LEFT, View.FOCUS_RIGHT -> flipPage(if (direction == View.FOCUS_RIGHT) 1 else -1)
             }
             return true
@@ -2236,10 +2112,10 @@ class HomeScreen(
         // Resting on the invisible spot (or nowhere) counts as no highlight yet: start at the top.
         val from = activity.currentFocus?.takeIf { it in here && !it.isInTouchMode && it.isFocused }
         if (from == null) {
-            here.minByOrNull { rectInRoot(it).let { r -> r.top * 10_000 + r.left } }?.requestFocusFromTouch()
+            here.minByOrNull { rectInWindow(it).let { r -> r.top * 10_000 + r.left } }?.requestFocusFromTouch()
             return true
         }
-        val r = rectInRoot(from)
+        val r = rectInWindow(from)
         val vertical = direction == View.FOCUS_UP || direction == View.FOCUS_DOWN
         val best = nearest(from, here - from, direction)
         if (best != null) {
@@ -2256,7 +2132,7 @@ class HomeScreen(
         if (next !in 0 until workspace.pageCount || from.parent === dock) return true
         pages.snapTo(next)
         itemsOn(next).minByOrNull { v ->
-            val y = abs(rectInRoot(v).centerY() - r.centerY())
+            val y = abs(rectInWindow(v).centerY() - r.centerY())
             val x = if (direction == View.FOCUS_RIGHT) v.left else -v.right
             y * 4 + x
         }?.requestFocusFromTouch()
@@ -2269,11 +2145,11 @@ class HomeScreen(
      * closest, with distance along the direction counting far more than distance to the side.
      */
     private fun nearest(from: View, others: List<View>, direction: Int): View? {
-        val src = rectInRoot(from)
+        val src = rectInWindow(from)
         var best: Rect? = null
         var bestView: View? = null
         for (view in others) {
-            val r = rectInRoot(view)
+            val r = rectInWindow(view)
             if (!isCandidate(src, r, direction)) continue
             if (best == null || isBetter(direction, src, r, best)) {
                 best = r
@@ -2348,7 +2224,7 @@ class HomeScreen(
         parts.forEach { keyTarget(it, view) }
         view.isPressed = false
         inside = view
-        parts.minByOrNull { rectInRoot(it).let { r -> r.top * 10_000 + r.left } }?.requestFocusFromTouch()
+        parts.minByOrNull { rectInWindow(it).let { r -> r.top * 10_000 + r.left } }?.requestFocusFromTouch()
         return true
     }
 
@@ -2431,12 +2307,6 @@ class HomeScreen(
             view.foreground = Ui.focusRing(activity, Ui.RADIUS_M, 0xFFFFFFFF.toInt())
         }
         if (!view.isLongClickable) view.setOnLongClickListener { if (it.isInTouchMode) false else widget.performLongClick() }
-    }
-
-    fun rectInRoot(view: View): Rect {
-        val location = IntArray(2)
-        view.getLocationInWindow(location)
-        return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
     }
 
     private fun dp(value: Int) = Ui.dp(activity, value)

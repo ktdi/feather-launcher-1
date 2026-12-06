@@ -14,14 +14,79 @@ import android.widget.ImageView
  * - held still a moment longer, or let go, its menu opens, with it still lifted above the dim;
  * - moved first, it's dragged instead, still lifted, and no menu opens.
  *
- * One [PickUp] follows one hold at a time; each screen that has things to pick up has one.
+ * One [PickUp] follows one hold at a time; each screen that has things to pick up has one. It
+ * owns the touch from the hold until it's let go: the [Drag] it's armed with only says what a
+ * drag does there (home screen, app list, category tabs).
  */
 class PickUp(private val root: View) {
     private var held: View? = null
     private var menu: Runnable? = null
 
-    /** Something is held, its menu not open yet. */
-    val isHolding get() = menu != null
+    /** What moving the held thing does, on one screen. */
+    interface Drag {
+        /** Moved far enough: it's dragged from here (its picture takes over, lifted). */
+        fun start(x: Float, y: Float)
+        fun move(x: Float, y: Float)
+        /** Let go while dragging. */
+        fun drop()
+        /** The touch was taken away while dragging: it goes back. */
+        fun cancel()
+        /** The touch is over, dragged or not. */
+        fun ended() {}
+    }
+
+    private var drag: Drag? = null
+    private var downX = 0f
+    private var downY = 0f
+    /** It's being dragged (not just held). */
+    var dragging = false
+        private set
+    /** A touch that holds something is going on: it may still turn into a drag. */
+    val isArmed get() = drag != null
+    private val slop = android.view.ViewConfiguration.get(root.context).scaledTouchSlop * 1.5f
+
+    /** The touch that pressed at ([x], [y]) drags with [drag] once it moves. */
+    fun arm(drag: Drag, x: Float, y: Float) {
+        this.drag = drag
+        downX = x
+        downY = y
+        dragging = false
+    }
+
+    /** Handed over mid-touch from another screen: it's dragged from the next move. */
+    fun armMoving(drag: Drag) = arm(drag, Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY)
+
+    /** Handed over to another screen: this one lets go of the touch, with nothing put back. */
+    fun handOver() {
+        drag = null
+        dragging = false
+    }
+
+    /** Every touch event while it's armed, at ([x], [y]) in the drag's own coordinates. True while it owns the touch. */
+    fun handle(ev: android.view.MotionEvent, x: Float, y: Float): Boolean {
+        val d = drag ?: return false
+        when (ev.actionMasked) {
+            android.view.MotionEvent.ACTION_MOVE -> {
+                if (!dragging && kotlin.math.hypot(x - downX, y - downY) > slop) {
+                    cancel()
+                    dragging = true
+                    d.start(x, y)
+                }
+                // start may have handed it over.
+                if (dragging && drag === d) d.move(x, y)
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                val was = dragging
+                drag = null
+                dragging = false
+                if (ev.actionMasked == android.view.MotionEvent.ACTION_UP) { if (was) d.drop() else letGo() }
+                else { if (was) d.cancel() else cancel(animate = true) }
+                d.ended()
+                return was
+            }
+        }
+        return dragging
+    }
 
     /**
      * Lifts [view] (what's seen of it, [shown]) and opens [openMenu] if it's held still or let go.
@@ -127,12 +192,6 @@ class PickUp(private val root: View) {
             view.background = background
             view.setPadding(padding[0], padding[1], padding[2], padding[3])
             return bitmap
-        }
-
-        /** What's seen of [view] floating over [root], over where it is ([at], root coordinates, its own size), at [scale]. */
-        fun floating(root: ViewGroup, view: View, at: Rect, scale: Float): ImageView {
-            val m = margin(view.context)
-            return floating(root, picture(view), Rect(at).apply { inset(-m, -m) }, scale)
         }
 
         /**

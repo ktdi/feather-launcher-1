@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 /** A shortcut being made or changed on the editor page; any part can still be missing. */
 class ShortcutDraft(
@@ -48,15 +47,7 @@ class KeySettings(private val s: SettingsActivity) {
         val content = s.content
         // Asked for once there's a shortcut that needs it, not before.
         if (shortcuts.list.isNotEmpty() && !LauncherService.isEnabled(s)) {
-            content.addView(s.spacer())
-            content.addView(Components.group(s, p, listOf(
-                Components.row(s, p, R.drawable.ic_unlock, "Accessibility access", "Off", color = p.danger,
-                    chevron = true, inset = Ui.SPACE_L) {
-                    Setup.ACCESSIBILITY.start(s)
-                },
-            )))
-            content.addView(Components.footnote(s, p,
-                "Key shortcuts need this. In Accessibility, open ${s.getString(R.string.app_name)} and turn it on."))
+            Setup.ask(s, p, Setup.ACCESSIBILITY, "Key shortcuts need this to work in every app")
         }
 
         content.addView(s.heading(p, "Gestures"))
@@ -64,7 +55,7 @@ class KeySettings(private val s: SettingsActivity) {
         val down = listOf("Smart Search", "Notifications")
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "Swipe down", down[if (prefs.swipeDownSearch) 0 else 1],
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 Components.choiceSheet(s, p, s.overlays, "Swipe down on the home screen", down.map { it to null },
                     if (prefs.swipeDownSearch) 0 else 1) {
                     prefs.swipeDownSearch = it == 0
@@ -84,8 +75,8 @@ class KeySettings(private val s: SettingsActivity) {
                     Scope.HOME -> " · Home screen"
                     Scope.APP -> " · In ${packageLabel(sc.app)}"
                 },
-                chevron = true, inset = Ui.SPACE_L) { edit(ShortcutDraft.of(sc)) }
-        } + Components.row(s, p, R.drawable.ic_add, "Add shortcut", color = p.accent, inset = Ui.SPACE_L) { edit(ShortcutDraft()) }
+                chevron = true) { edit(ShortcutDraft.of(sc)) }
+        } + Components.row(s, p, R.drawable.ic_add, "Add shortcut", color = p.accent) { edit(ShortcutDraft()) }
         content.addView(Components.group(s, p, rows))
         content.addView(Components.footnote(s, p, "Press, hold or double press a key to open an app, call someone, turn on the flashlight and more."))
 
@@ -141,10 +132,7 @@ class KeySettings(private val s: SettingsActivity) {
         background = Ui.rounded(s, p.surface, Ui.RADIUS_S)
     }
 
-    private fun chevron(p: Palette) = ImageView(s).apply {
-        setImageResource(R.drawable.ic_chevron_right)
-        imageTintList = ColorStateList.valueOf(p.textTertiary)
-    }
+    private fun chevron(p: Palette) = Components.icon(s, R.drawable.ic_chevron_right, p.textTertiary)
 
     private fun edit(draft: ShortcutDraft) {
         s.draft = draft
@@ -162,9 +150,9 @@ class KeySettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "Key", keyLabel(draft) ?: "Choose",
-                chevron = true, inset = Ui.SPACE_L) { captureKey(draft) },
+                chevron = true) { captureKey(draft) },
             Components.row(s, p, 0, "Action",
-                draft.action?.let { KeyShortcuts.describe(it, ::appLabel) } ?: "Choose", chevron = true, inset = Ui.SPACE_L) {
+                draft.action?.let { KeyShortcuts.describe(it, ::appLabel) } ?: "Choose", chevron = true) {
                 pickAction("Choose an action", draft.action) { picked ->
                     draft.action = picked
                     s.build()
@@ -194,7 +182,7 @@ class KeySettings(private val s: SettingsActivity) {
             content.addView(s.spacer())
             content.addView(Components.group(s, p, listOf(
                 Components.row(s, p, 0, "App", draft.app?.let(::packageLabel) ?: "Choose",
-                    chevron = true, inset = Ui.SPACE_L) { pickScopeApp(draft) },
+                    chevron = true) { pickScopeApp(draft) },
             )))
         }
         explain(draft)?.let { content.addView(Components.footnote(s, p, it)) }
@@ -208,11 +196,11 @@ class KeySettings(private val s: SettingsActivity) {
         val ready = key != null && draft.action != null && (draft.scope != Scope.APP || draft.app != null)
         s.barAction("Save") {
             if (!ready) {
-                Toast.makeText(s, when {
+                s.toast(when {
                     key == null -> "Choose a key first"
                     draft.action == null -> "Choose an action first"
                     else -> "Choose the app it works in"
-                }, Toast.LENGTH_SHORT).show()
+                })
                 return@barAction
             }
             // Replacing another shortcut can't be undone, so it's asked first.
@@ -223,19 +211,12 @@ class KeySettings(private val s: SettingsActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), 0)
             run {
-                addView(TextView(s).apply {
-                    text = "Delete shortcut"
-                    gravity = Gravity.CENTER
-                    style(TextStyle.Label, p.danger)
-                    background = Ui.pressable(s, Ui.RADIUS_PILL)
-                    isFocusable = true
-                    setOnClickListener {
-                        val original = draft.original
-                        s.confirm("Delete shortcut?",
-                            "${KeyShortcuts.describe(original)} · ${KeyShortcuts.describe(original.action, ::appLabel)}", "Delete", "Cancel") {
-                            shortcuts.remove(original)
-                            s.closeEditor()
-                        }
+                addView(Components.textButton(s, "Delete shortcut", p.danger) {
+                    val original = draft.original
+                    s.confirm("Delete shortcut?",
+                        "${KeyShortcuts.describe(original)} · ${KeyShortcuts.describe(original.action, ::appLabel)}", "Delete", "Cancel") {
+                        shortcuts.remove(original)
+                        s.closeEditor()
                     }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)).apply { topMargin = s.dp(Ui.SPACE_S) })
             }
@@ -314,10 +295,7 @@ class KeySettings(private val s: SettingsActivity) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_XL + Ui.SPACE_L))
-            addView(ImageView(s).apply {
-                setImageResource(R.drawable.ic_keyboard)
-                imageTintList = ColorStateList.valueOf(p.accent)
-            }, LinearLayout.LayoutParams(s.dp(40), s.dp(40)))
+            addView(Components.icon(s, R.drawable.ic_keyboard, p.accent), LinearLayout.LayoutParams(s.dp(40), s.dp(40)))
             addView(hint, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = s.dp(Ui.SPACE_L)
             })
@@ -352,10 +330,7 @@ class KeySettings(private val s: SettingsActivity) {
         val currentType = if (current?.type == ActionType.APP_ACTION) ActionType.APP else current?.type
         Components.choiceSheet(s, p, s.overlays, title,
             types.map { t ->
-                t.label to ImageView(s).apply {
-                    setImageResource(t.icon)
-                    imageTintList = ColorStateList.valueOf(p.textSecondary)
-                }
+                t.label to Components.icon(s, t.icon, p.textSecondary)
             },
             types.indexOf(currentType)) { i ->
             val type = types[i]

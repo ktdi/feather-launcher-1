@@ -38,7 +38,7 @@ class Blocklist(hashed: String) {
 
     fun isBlocked(word: String): Boolean {
         if (isEmpty) return false
-        val k = key(word)
+        val k = Letters.key(word)
         if (matches(k)) return true
         var i = 0
         while (i < 3 && i < k.length - 1 && k[i] in PREFIXES) {
@@ -59,9 +59,6 @@ class Blocklist(hashed: String) {
         private const val PREFIXES = "והבכלמש"
         val EMPTY = Blocklist("")
 
-        /** A word in the form it's compared in: folded letters, no joiners. */
-        fun key(word: String) = buildString(word.length) { for (c in word) if (!Letters.isJoiner(c)) append(Letters.fold(c)) }
-
         /** A one-way 64-bit hash (FNV-1a) of [k] from [from] until [to]. */
         fun hash(k: String, from: Int, to: Int): Long {
             var h = -0x340d631b7bdddcdbL
@@ -81,9 +78,9 @@ class Blocklist(hashed: String) {
             .map { line ->
                 when {
                     line.startsWith('*') && line.endsWith('*') && line.length > 2 ->
-                        key(line.trim('*')).let { "c ${it.length} ${hex(hash(it, 0, it.length))}" }
-                    line.endsWith('*') -> key(line.dropLast(1)).let { "s ${it.length} ${hex(hash(it, 0, it.length))}" }
-                    else -> key(line).let { "w ${hex(hash(it, 0, it.length))}" }
+                        Letters.key(line.trim('*')).let { "c ${it.length} ${hex(hash(it, 0, it.length))}" }
+                    line.endsWith('*') -> Letters.key(line.dropLast(1)).let { "s ${it.length} ${hex(hash(it, 0, it.length))}" }
+                    else -> Letters.key(line).let { "w ${hex(hash(it, 0, it.length))}" }
                 }
             }.distinct().sorted().joinToString("\n", postfix = "\n")
 

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.LayerDrawable
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.TypedValue
@@ -50,16 +49,12 @@ class LimitActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
+        Pages.setUp(this) { goHome() }
         limits = AppLimits.get(this)
         val prefs = Prefs(this)
         palette = Palette.feather(this, prefs.themeMode)
         read(intent)
         build()
-
-        // Newer Android sends Back here instead of as a key press.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goHome() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -94,10 +89,7 @@ class LimitActivity : Activity() {
 
         // The message, in the middle of the screen.
         column.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        column.addView(ImageView(this).apply {
-            setImageResource(limit.strictness.icon)
-            imageTintList = android.content.res.ColorStateList.valueOf(p.onWall)
-        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        column.addView(Components.icon(this, limit.strictness.icon, p.onWall), LinearLayout.LayoutParams(dp(36), dp(36)))
         column.addView(TextView(this).apply {
             text = limit.message.ifBlank { if (limit.strictness == Strictness.BLOCK) "This app is blocked for now." else "Do you want to open this right now?" }
             style(TextStyle.Title, p.onWall)
@@ -150,14 +142,7 @@ class LimitActivity : Activity() {
         }
         // A blocked app has no way in until the limit ends.
         if (limit.strictness == Strictness.WAIT) column.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
-        column.addView(TextView(this).apply {
-            text = "Close"
-            gravity = Gravity.CENTER
-            style(TextStyle.Label, p.onWallSecondary)
-            background = Ui.pressable(this@LimitActivity, Ui.RADIUS_PILL)
-            isFocusable = true
-            setOnClickListener { goHome() }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
+        column.addView(Components.textButton(this, "Close", p.onWallSecondary) { goHome() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
 
         setContentView(root)
         if (limit.strictness == Strictness.WAIT) button.requestFocus()
@@ -252,14 +237,9 @@ class LimitActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         LastInput.key(event)
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) goHome()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
+        return Pages.backKey(event) { goHome() } || super.dispatchKeyEvent(event)
     }
 
-    private fun dp(value: Int) = Ui.dp(this, value)
 
     companion object {
         private const val EXTRA_PACKAGE = "package"

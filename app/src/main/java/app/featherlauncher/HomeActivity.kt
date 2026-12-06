@@ -43,7 +43,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import android.widget.Toast
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -443,8 +442,12 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) touchEndedMove = false
             return true
         }
-        if (tabDrag.handle(ev)) return true
-        if (appDrag.handle(ev)) return true
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) {
+            lastTouchX = ev.rawX
+            lastTouchY = ev.rawY
+        }
+        // Something held in the app list (an app or a tab) owns the touch until it's let go.
+        if (pickUp.handle(ev, ev.rawX, ev.rawY)) return true
         // A drag or resize on the home screen takes over the gesture once it starts.
         if (homeScreen.dispatchTouch(ev)) return true
         return super.dispatchTouchEvent(ev)
@@ -523,6 +526,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
             badge = { prefs.badgeCount(it.packageName) },
             onClick = { entry, view -> choose(entry, view) },
             onLongClick = { entry, view ->
+                // The same buzz as anything held on the home screen.
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 // Only a finger's hold can turn into a drag; held with the keypad, the next touch would pick it up.
                 if (view.isInTouchMode) {
                     appDrag.arm(entry, view)
@@ -574,7 +579,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (flung || closing > dp(PANEL_PULL) / 2f) hideDrawer() else settlePanel(open = true)
         }
         home.canSteal = { !homeScreen.isBusy }
-        drawer.canSteal = { !homeScreen.isBusy && !overlays.isShowing && !tabDrag.armed && !appDrag.armed }
+        drawer.canSteal = { !homeScreen.isBusy && !overlays.isShowing && !pickUp.isArmed }
         // The category page follows a sideways drag; let go past a third (or flick) to change.
         drawer.onSlide = { dx -> if (!searching && !showingHidden && prefs.drawerCategories) slideCategory(dx) }
         drawer.onSlideEnd = { dx, flung -> if (!searching && !showingHidden && prefs.drawerCategories) endSlide(dx, flung) }
@@ -676,7 +681,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         panelAnimator = android.animation.ValueAnimator.ofFloat(panelProgress, target).apply {
             // Fast start, long gentle landing (Material's emphasized decelerate curve).
             duration = (380 * kotlin.math.abs(target - panelProgress)).toLong().coerceIn(140, 380)
-            interpolator = PANEL_EASING
+            interpolator = Motion.panel
             addUpdateListener { applyPanelProgress(it.animatedValue as Float) }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 // cancel() also calls onAnimationEnd; a cancelled open must not hide the home screen.
@@ -722,10 +727,10 @@ class HomeActivity : Activity(), HomeScreen.Host {
         settlePanel(open = true)
     }
 
-    override fun returnToDrawer(entry: AppEntry, x: Float, y: Float) {
+    override fun returnToDrawer(entry: AppEntry) {
         category = categories.of(entry)
         openDrawer()
-        appDrag.resume(entry, x, y)
+        appDrag.resume(entry)
     }
 
     override fun closeDrawer(animate: Boolean) {
@@ -738,7 +743,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         if (!drawerOpen) return
         drawerOpen = false
         showingHidden = false
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
+        Ui.hideKeyboard(search)
         search.clearFocus()
         home.visibility = View.VISIBLE
         drawer.animate().cancel()
@@ -793,7 +798,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         val by = if (dx < 0) 1 else -1
         val next = neighbor(by)
         if (next == null || (!flung && kotlin.math.abs(dx) < list.width / 3f)) {
-            list.animate().translationX(0f).alpha(1f).setDuration(220).setInterpolator(PANEL_EASING).start()
+            list.animate().translationX(0f).alpha(1f).setDuration(220).setInterpolator(Motion.panel).start()
             return
         }
         slideTo(next.id, -by * list.width * 0.35f)
@@ -805,12 +810,12 @@ class HomeActivity : Activity(), HomeScreen.Host {
     /** Slides the list out toward [out], switches to [next], and slides it back in from the other side. */
     private fun slideTo(next: String, out: Float, then: () -> Unit = {}) {
         slidingTo = next
-        list.animate().translationX(out).alpha(0f).setDuration(110).setInterpolator(DecelerateInterpolator()).withEndAction {
+        list.animate().translationX(out).alpha(0f).setDuration(110).setInterpolator(Motion.settle).withEndAction {
             slidingTo = null
             category = next
             updateResults()
             list.translationX = -out
-            list.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(PANEL_EASING).start()
+            list.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(Motion.panel).start()
             then()
         }.start()
     }
@@ -849,7 +854,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         val keep = focused?.let { f ->
             var row: View = f
             while (row.parent !== list) row = row.parent as? View ?: return@let null
-            list.getPositionForView(row) to rectOf(f).centerX()
+            list.getPositionForView(row) to rectInWindow(f).centerX()
         }
         if (searching) updateSearch() else updateAppList()
         if (key != shownKey) {
@@ -943,14 +948,10 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 // On the filled (light) chip the ring takes the text's dark color so it still shows.
                 foreground = Ui.pressable(this@HomeActivity, Ui.RADIUS_PILL, focusColor = fg)
                 isFocusable = true
-                if (c != null) addView(ImageView(this@HomeActivity).apply {
-                    setImageResource(if (selected) c.filledIconRes else c.iconRes)
-                    imageTintList = android.content.res.ColorStateList.valueOf(fg)
-                }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(Ui.SPACE_S) })
+                if (c != null) addView(Components.icon(this@HomeActivity, if (selected) c.filledIconRes else c.iconRes, fg), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(Ui.SPACE_S) })
                 addView(TextView(this@HomeActivity).apply {
                     text = c?.name ?: "All"
-                    style(TextStyle.Label, fg)
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+                    style(TextStyle.Button, fg)
                 })
                 setOnClickListener {
                     chipCategory = c?.id
@@ -1159,15 +1160,9 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 tag = c.id
                 contentDescription = c.name
                 foreground = Ui.pressable(this@HomeActivity, Ui.RADIUS_L, focusColor = palette.onWall)
-                addView(ImageView(this@HomeActivity).apply {
-                    setImageResource(if (selected) c.filledIconRes else c.iconRes)
-                    imageTintList = android.content.res.ColorStateList.valueOf(if (selected) palette.homeAccent else palette.onWallSecondary)
-                }, FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER))
+                addView(Components.icon(this@HomeActivity, if (selected) c.filledIconRes else c.iconRes, if (selected) palette.homeAccent else palette.onWallSecondary), FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER))
                 if (c.id in withNew) addView(View(this@HomeActivity).apply {
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(0xFFF2F4F3.toInt())
-                    }
+                    background = IconBadges.newDot(context)
                     // On the icon's top corner.
                     translationX = dp(11).toFloat()
                     translationY = -dp(11).toFloat()
@@ -1180,8 +1175,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 setOnLongClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     if (it.isInTouchMode) {
-                        tabDrag.arm(c.id, it)
                         pickUp.hold(it, shown = it) { categoryMenu(c, it) }
+                        tabDrag.arm(c.id, it)
                     } else categoryMenu(c, it)
                     true
                 }
@@ -1194,60 +1189,31 @@ class HomeActivity : Activity(), HomeScreen.Host {
      * Reordering categories: after a long press on a tab, moving the finger closes the menu
      * and drags the tab along the bar; the others make room as it passes them.
      */
-    private val tabDrag = object {
-        var armed = false
+    private val tabDrag = object : PickUp.Drag {
         private var id: String? = null
-        private var active = false
-        private var downX = 0f
         private var grab = 0f
-        private val slop by lazy { android.view.ViewConfiguration.get(this@HomeActivity).scaledTouchSlop }
 
         fun arm(categoryId: String, tab: View) {
-            armed = true
             id = categoryId
-            downX = lastTouchX
-            grab = lastTouchX - rectOf(tab).centerX()
+            grab = lastTouchX - rectInWindow(tab).centerX()
+            pickUp.arm(this, lastTouchX, lastTouchY)
         }
 
-        /** Returns true while it owns the gesture. */
-        fun handle(ev: MotionEvent): Boolean {
-            if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) {
-                lastTouchX = ev.rawX
-                lastTouchY = ev.rawY
-            }
-            if (!armed) return false
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    if (!active && kotlin.math.abs(ev.rawX - downX) > slop) {
-                        active = true
-                        pickUp.cancel()
-                        overlays.dismiss()
-                        cancelViewTouches()
-                    }
-                    if (active) follow(ev.rawX)
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val wasActive = active
-                    if (!active) {
-                        if (ev.actionMasked == MotionEvent.ACTION_UP) pickUp.letGo() else pickUp.cancel(animate = true)
-                    }
-                    armed = false
-                    active = false
-                    if (wasActive) {
-                        updateResults()
-                    }
-                    return wasActive
-                }
-            }
-            return active
+        override fun start(x: Float, y: Float) {
+            overlays.dismiss()
+            cancelViewTouches()
         }
+
+        override fun move(x: Float, y: Float) = follow(x)
+        override fun drop() = updateResults()
+        override fun cancel() = updateResults()
 
         private fun follow(x: Float) {
             val tabs = findViewById<LinearLayout>(R.id.tabs)
             val shown = visibleCategories()
             val from = shown.indexOfFirst { it.id == id }
             if (from < 0 || tabs.childCount == 0) return
-            val bar = rectOf(tabs)
+            val bar = rectInWindow(tabs)
             val tabWidth = bar.width().toFloat() / tabs.childCount
             val to = ((x - grab - bar.left) / tabWidth).toInt().coerceIn(0, shown.size - 1)
             if (to != from) {
@@ -1277,8 +1243,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
      * holding it over a category tab moves it into that category, and the target at the top
      * hands it over to the home screen to be placed there.
      */
-    private val appDrag = object {
-        var armed = false
+    private val appDrag = object : PickUp.Drag {
         private var entry: AppEntry? = null
         private var tile: View? = null
         private var active = false
@@ -1290,51 +1255,28 @@ class HomeActivity : Activity(), HomeScreen.Host {
         private var grabY = 0f
         private var zone: DropZone? = null
         private var hoverTab: String? = null
-        private val slop by lazy { android.view.ViewConfiguration.get(this@HomeActivity).scaledTouchSlop }
         private val root by lazy { findViewById<FrameLayout>(R.id.root) }
         private val switchTab = Runnable { moveToCategory() }
 
         fun arm(app: AppEntry, view: View) {
-            armed = true
             entry = app
             tile = view
             downX = lastTouchX
             downY = lastTouchY
-        }
-
-        fun handle(ev: MotionEvent): Boolean {
-            if (!armed) return false
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    if (!active && kotlin.math.hypot(ev.rawX - downX, ev.rawY - downY) > slop) {
-                        pickUp.cancel()
-                        start()
-                    }
-                    if (active) move(ev.rawX, ev.rawY)
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val wasActive = active
-                    if (active) finish()
-                    else if (ev.actionMasked == MotionEvent.ACTION_UP) pickUp.letGo() else pickUp.cancel(animate = true)
-                    armed = false
-                    return wasActive
-                }
-            }
-            return active
+            pickUp.arm(this, downX, downY)
         }
 
         /** Picks the drag back up after the home screen handed the app back. */
-        fun resume(app: AppEntry, x: Float, y: Float) {
-            armed = true
+        fun resume(app: AppEntry) {
             entry = app
             tile = null
-            downX = x
-            downY = y
-            start()
-            move(x, y)
+            pickUp.armMoving(this)
         }
 
-        private fun start() {
+        override fun drop() = finish()
+        override fun cancel() = finish()
+
+        override fun start(x: Float, y: Float) {
             active = true
             overlays.dismiss()
             cancelViewTouches()
@@ -1342,7 +1284,12 @@ class HomeActivity : Activity(), HomeScreen.Host {
             // Picked up from where its icon is, held where the finger pressed it, lifted as it was held.
             val icon = tile?.let(PickUp::lifted)
             val size = dp(54)
-            val origin = icon?.let(::rectOf) ?: android.graphics.Rect(downX.toInt() - size / 2, downY.toInt() - size / 2, downX.toInt() + size / 2, downY.toInt() + size / 2)
+            // Handed back from the home screen, it's under the finger, wherever that is now.
+            if (icon == null) {
+                downX = x
+                downY = y
+            }
+            val origin = icon?.let(::rectInWindow) ?: android.graphics.Rect(downX.toInt() - size / 2, downY.toInt() - size / 2, downX.toInt() + size / 2, downY.toInt() + size / 2)
             grabX = downX - origin.left
             grabY = downY - origin.top
             val bitmap = repo.icon(app) ?: return
@@ -1355,7 +1302,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (app.key !in prefs.hidden) showZone()
         }
 
-        private fun move(x: Float, y: Float) {
+        override fun move(x: Float, y: Float) {
             val view = floating ?: return
             view.x = x - grabX
             view.y = y - grabY
@@ -1367,12 +1314,12 @@ class HomeActivity : Activity(), HomeScreen.Host {
 
             // Over a category tab: after a short hold, move the app there.
             val tabs = findViewById<LinearLayout>(R.id.tabs)
-            val tabsBox = rectOf(findViewById(R.id.tabs_scroll))
+            val tabsBox = rectInWindow(findViewById(R.id.tabs_scroll))
             var overTab: String? = null
             if (!searching && prefs.drawerCategories && tabsBox.contains(x.toInt(), y.toInt())) {
                 val shown = visibleCategories()
                 for (i in 0 until tabs.childCount) {
-                    if (rectOf(tabs.getChildAt(i)).contains(x.toInt(), y.toInt())) overTab = shown.getOrNull(i)?.id
+                    if (rectInWindow(tabs.getChildAt(i)).contains(x.toInt(), y.toInt())) overTab = shown.getOrNull(i)?.id
                 }
             }
             if (overTab != hoverTab) {
@@ -1402,7 +1349,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (list.isLayoutRequested) return
             val apps = currentApps()
             views = tileViews()
-            home = views.mapValues { (_, v) -> rectOf(v) }
+            home = views.mapValues { (_, v) -> rectInWindow(v) }
             unclipRows(true)
             val keys = apps.map { it.key }
             // Only apps on screen can be moved among; the order keeps the rest as they were.
@@ -1443,7 +1390,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 val start = home[key] ?: return@forEachIndexed
                 val slot = slots.getOrNull(i) ?: return@forEachIndexed
                 view.animate().translationX((slot.left - start.left).toFloat()).translationY((slot.top - start.top).toFloat())
-                    .setDuration(180).setInterpolator(PANEL_EASING).start()
+                    .setDuration(180).setInterpolator(Motion.panel).start()
             }
         }
 
@@ -1480,12 +1427,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
             return found
         }
 
-        /** Where each app tile is on screen. */
-        private fun tilePositions(): Map<String, Pair<Int, Int>> = tileViews().mapValues { (_, v) ->
-            val r = rectOf(v)
-            r.left to r.top
-        }
-
         private fun currentApps(): List<AppEntry> {
             if (showingHidden) return hiddenApps()
             val id = category ?: return emptyList()
@@ -1515,7 +1456,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             val app = entry ?: return
             val view = tile ?: list
             cleanUp()
-            armed = false
+            pickUp.handOver()
             active = false
             // The home screen's own drag takes it from the next move, so the app can be placed anywhere.
             homeScreen.continueDragFromDrawer(app, view)
@@ -1562,19 +1503,11 @@ class HomeActivity : Activity(), HomeScreen.Host {
         for (i in 0 until list.childCount) (list.getChildAt(i) as? ViewGroup)?.clipChildren = !on
     }
 
-    /** Re-renders the category page without jumping back to the top. */
-    private fun updateAppListKeepingScroll() {
-        val first = list.firstVisiblePosition
-        val top = list.getChildAt(0)?.top ?: 0
-        updateAppList()
-        list.setSelectionFromTop(first, top)
-    }
-
     private fun appListMenu(anchor: View) = overlays.showMenu(null, listOf(
         MenuItem("Add category", R.drawable.ic_add) { newCategory(null) },
         MenuItem("Hidden apps", R.drawable.ic_visibility_off) { openHiddenApps() },
         MenuItem("Settings", R.drawable.ic_settings, badge = Updates.get(this).available != null) { startActivity(Intent(this, SettingsActivity::class.java)) },
-    ), rectOf(anchor))
+    ), rectInWindow(anchor))
 
     private fun categoryMenu(c: Categories.Item, tab: View) {
         val items = listOfNotNull(
@@ -1590,28 +1523,16 @@ class HomeActivity : Activity(), HomeScreen.Host {
             },
         )
         val remove = MenuItem("Remove", R.drawable.ic_delete, danger = true) { confirmRemoveCategory(c) }
-        overlays.showMenu(c.name, listOf(items, listOf(remove)), rectOf(tab), iconRes = c.iconRes, lifted = tab)
+        overlays.showMenu(c.name, listOf(items, listOf(remove)), rectInWindow(tab), iconRes = c.iconRes, lifted = tab)
     }
 
     /** Removing a category can't be undone, so it's asked first, as deleting a page is. */
-    private fun confirmRemoveCategory(c: Categories.Item) {
-        val p = palette
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(TextView(this@HomeActivity).apply {
-                text = "Its apps will stay in the app list."
-                style(TextStyle.Body, p.textSecondary)
-            })
-            addView(Components.pillButton(this@HomeActivity, "Remove", p.danger, p.onAccent) {
-                overlays.dismiss()
-                categories.delete(c.id)
-                if (category == c.id) category = null
-                updateResults()
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_L) })
+    private fun confirmRemoveCategory(c: Categories.Item) =
+        overlays.confirm("Remove ${c.name}?", "Its apps will stay in the app list.", "Remove") {
+            categories.delete(c.id)
+            if (category == c.id) category = null
+            updateResults()
         }
-        overlays.showSheet("Remove ${c.name}?", column)
-    }
 
     /** A grid of icons to pick from for a category. */
     private fun iconSheet(c: Categories.Item) {
@@ -1685,13 +1606,13 @@ class HomeActivity : Activity(), HomeScreen.Host {
         }
         categories.list.forEach { c ->
             column.addView(Components.row(this, palette, c.iconRes, c.name,
-                value = if (c.id == current) "Current" else null) {
+                value = if (c.id == current) "Current" else null, inset = Ui.SPACE_XL) {
                 categories.assign(entry, c.id)
                 overlays.dismiss()
                 updateResults()
             })
         }
-        column.addView(Components.row(this, palette, R.drawable.ic_add, "New category", color = palette.accent) {
+        column.addView(Components.row(this, palette, R.drawable.ic_add, "New category", color = palette.accent, inset = Ui.SPACE_XL) {
             newCategory(entry)
         })
         overlays.showSheet("Category for ${entry.label}", android.widget.ScrollView(this).apply {
@@ -1757,7 +1678,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         LastInput.key(event)
         if (pinKey(event)) return true
         // OK held on the page opened its menu; letting go of it is part of that hold.
-        if (homeScreen.heldOk && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) {
+        if (homeScreen.heldOk && Keys.isOk(event.keyCode)) {
             if (event.action == KeyEvent.ACTION_UP) homeScreen.heldOk = false
             return true
         }
@@ -1767,7 +1688,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         // A held arrow does something (see holdAction); a press still just moves.
         if (heldArrow(event)) return true
         // OK on the search bar opens the first result, as Enter does in the text box.
-        if (event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER) &&
+        if (Keys.isOk(event.keyCode) &&
             currentFocus?.id == R.id.search_bar && drawerOpen && !overlays.isShowing) {
             if (event.action == KeyEvent.ACTION_UP) adapter.primary?.invoke()
             return true
@@ -1787,7 +1708,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             return true
         }
         // A quick OK on a widget goes into it (holding it still opens its menu).
-        if (event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER) && !drawerOpen && !overlays.isShowing &&
+        if (Keys.isOk(event.keyCode) && !drawerOpen && !overlays.isShowing &&
             event.action == KeyEvent.ACTION_UP && !event.isCanceled &&
             event.eventTime - event.downTime < android.view.ViewConfiguration.getLongPressTimeout() &&
             homeScreen.enterWidget(currentFocus)) return true
@@ -1807,7 +1728,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             homeScreen.isKeyMoving -> homeScreen.cancelKeyMove()
             keyMover != null -> keyMover?.undo?.invoke().also { keyMover = null }
             PinPad.active?.takeIf { overlays.isShowing }?.back() == true -> Unit
-            overlays.dismiss() -> Unit
+            overlays.back() -> Unit
             overlays.dismissScreen() -> Unit
             homeScreen.finishResize() -> Unit
             homeScreen.leaveWidget() -> Unit
@@ -1841,7 +1762,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             keyCode == KeyEvent.KEYCODE_MENU -> {
                 val focused = homeScreen.itemFor(currentFocus)
                 if (focused != null) homeScreen.showItemMenu(focused.first, focused.second)
-                else homeMenu(rectOf(currentFocus ?: home))
+                else homeMenu(rectInWindow(currentFocus ?: home))
             }
             else -> return super.onKeyDown(keyCode, event)
         }
@@ -2057,8 +1978,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
             }
         }
         val target = from.focusSearch(direction) ?: return
-        val a = rectOf(from)
-        val b = rectOf(target)
+        val a = rectInWindow(from)
+        val b = rectInWindow(target)
         if (b.bottom <= a.top || b.top >= a.bottom) return
         target.requestFocusFromTouch()
     }
@@ -2129,7 +2050,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         val onListItself = focused === list
         val inChips = focused != null && isInside(focused, chipsScroll)
         val inTabs = focused != null && isInside(focused, findViewById(R.id.tabs_scroll))
-        val x = focused?.let { rectOf(it).centerX() } ?: 0
+        val x = focused?.let { rectInWindow(it).centerX() } ?: 0
         when {
             // Nothing highlighted yet (the panel was opened by touch): any arrow starts at the beginning.
             focused == null || onListItself || focused === focusPark ->
@@ -2192,7 +2113,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
     private fun pick(row: View, x: Int) {
         val targets = ArrayList<View>().also { row.addFocusables(it, View.FOCUS_DOWN) }.ifEmpty { listOf(row) }
         // From touch: leaves touch mode if needed, where a plain request would be refused.
-        targets.minByOrNull { kotlin.math.abs(rectOf(it).centerX() - x) }?.requestFocusFromTouch()
+        targets.minByOrNull { kotlin.math.abs(rectInWindow(it).centerX() - x) }?.requestFocusFromTouch()
         val bottom = list.height - list.paddingBottom
         when {
             row.bottom > bottom -> list.smoothScrollBy(row.bottom - bottom + dp(Ui.SPACE_S), 120)
@@ -2258,12 +2179,13 @@ class HomeActivity : Activity(), HomeScreen.Host {
                         if (!hidden) homeScreen.onAppsChanged()
                         updateResults()
                     },
+                    // Only for apps that can be: one that came with the phone has no Uninstall.
                     MenuItem("Uninstall", R.drawable.ic_delete, danger = true) {
                         startSafely(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", entry.packageName, null)))
-                    },
+                    }.takeIf { repo.canUninstall(entry) },
                 ),
             ),
-            rectOf(row),
+            rectInWindow(row),
             repo.icon(entry),
             // Its icon stays lifted above the menu's dim.
             lifted = PickUp.lifted(row),
@@ -2278,24 +2200,9 @@ class HomeActivity : Activity(), HomeScreen.Host {
 
     private var keyMover: KeyMover? = null
 
-    private fun KeyMover.handle(event: KeyEvent): Boolean {
-        val down = event.action == KeyEvent.ACTION_DOWN
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (down) step(-1, 0)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) step(1, 0)
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) step(0, -1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) step(0, 1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> if (!down && !event.isCanceled) {
-                keyMover = null
-                done()
-            }
-            KeyEvent.KEYCODE_BACK -> if (!down && !event.isCanceled) {
-                keyMover = null
-                undo()
-            }
-        }
-        return true
-    }
+    private fun KeyMover.handle(event: KeyEvent) = Keys.move(event, step,
+        done = { keyMover = null; done() },
+        undo = { keyMover = null; undo() })
 
     /** Moves a category's tab along the bar with the left and right arrows. */
     private fun moveCategoryWithKeys(c: Categories.Item) {
@@ -2348,7 +2255,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             for (j in 0 until row.childCount) row.getChildAt(j).let { t -> (t.tag as? AppEntry)?.let { tiles[it.key] = t } }
             (row.tag as? AppEntry)?.let { tiles[it.key] = row }
         }
-        val home = tiles.mapValues { (_, v) -> rectOf(v) }
+        val home = tiles.mapValues { (_, v) -> rectInWindow(v) }
         // Only apps on screen move; the ones scrolled out of sight keep their places.
         val order = apps.filter { it in home }.toMutableList()
         val slots = order.map { home.getValue(it) }
@@ -2367,7 +2274,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             val dx = (slots[i].left - from.left).toFloat()
             val dy = (slots[i].top - from.top).toFloat()
             view.animate().cancel()
-            if (animate) view.animate().translationX(dx).translationY(dy).setDuration(180).setInterpolator(PANEL_EASING).start()
+            if (animate) view.animate().translationX(dx).translationY(dy).setDuration(180).setInterpolator(Motion.panel).start()
             else { view.translationX = dx; view.translationY = dy }
         }
         fun settle() {
@@ -2427,15 +2334,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
         (0 until row.childCount).map(row::getChildAt).filter { it.tag is AppEntry } + listOfNotNull(row.takeIf { it.tag is AppEntry })
     }
 
-    private fun sheetRow(icon: Int, label: String, color: Int = palette.text, onClick: () -> Unit): View =
-        Components.row(this, palette, icon, label, color = color, onClick = onClick)
-
-    private fun rectOf(view: View): Rect {
-        val location = IntArray(2)
-        view.getLocationInWindow(location)
-        return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
-    }
-
     // endregion
 
     // region Actions
@@ -2466,17 +2364,10 @@ class HomeActivity : Activity(), HomeScreen.Host {
         }
     }
 
-    override fun startSafely(intent: Intent) {
-        try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            toast("Nothing on this phone can open that")
-        }
-    }
+    /** Apps and screens opened from the home screen each start in their own task. */
+    override fun startSafely(intent: Intent) = startSafely(intent, newTask = true)
 
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     // endregion
 
@@ -2497,7 +2388,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
         private const val REQUEST_MEDIA = 22
         private const val MAX_FITTING_TABS = 9
         private const val TAB_BAR_HEIGHT = 60
-        val PANEL_EASING = android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
         /** How far to drag (dp) for a panel to be fully shown. */
         private const val PANEL_PULL = 160
     }

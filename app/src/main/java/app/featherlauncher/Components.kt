@@ -16,10 +16,11 @@ import android.widget.TextView
 /** The shared pieces sheets and the settings page are built from, so they all look the same. */
 object Components {
     /** Heading over a group of controls, in line with the controls' outer edge. */
-    fun sectionLabel(ctx: Context, p: Palette, text: String) = TextView(ctx).apply {
+    /** A small label over part of a sheet; [first] when nothing's above it but the sheet's title. */
+    fun sectionLabel(ctx: Context, p: Palette, text: String, first: Boolean = false) = TextView(ctx).apply {
         this.text = text
         style(TextStyle.Section, p.textSecondary)
-        setPadding(dp(ctx, Ui.SPACE_XL), dp(ctx, Ui.SPACE_L + 4), dp(ctx, Ui.SPACE_XL), dp(ctx, Ui.SPACE_S))
+        setPadding(dp(ctx, Ui.SPACE_XL), if (first) 0 else dp(ctx, Ui.SPACE_L + 4), dp(ctx, Ui.SPACE_XL), dp(ctx, Ui.SPACE_M))
     }
 
     /** A row of pill buttons, one selected. */
@@ -32,8 +33,7 @@ object Components {
                 addView(TextView(ctx).apply {
                     text = label
                     gravity = Gravity.CENTER
-                    style(TextStyle.Label, if (i == selected) p.onAccent else p.text)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    style(TextStyle.Button, if (i == selected) p.onAccent else p.text)
                     background = Ui.rounded(ctx, if (i == selected) p.accent else p.surfaceHigh, Ui.RADIUS_PILL)
                     foreground = Ui.pressable(ctx, Ui.RADIUS_PILL)
                     isFocusable = true
@@ -41,17 +41,6 @@ object Components {
                 }, LinearLayout.LayoutParams(0, dp(ctx, 42), 1f).apply { setMargins(dp(ctx, 4), 0, dp(ctx, 4), 0) })
             }
         }
-
-    /** A sideways-scrolling row of [tiles]; tile edges line up with the headings. */
-    fun tileRow(ctx: Context, tiles: List<View>): View = HorizontalScrollView(ctx).apply {
-        isHorizontalScrollBarEnabled = false
-        clipToPadding = false
-        addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(ctx, Ui.SPACE_XL), 0, dp(ctx, Ui.SPACE_XL), 0)
-            tiles.forEach(::addView)
-        })
-    }
 
     /** A selectable tile with a picture on top and a caption under it. */
     fun tile(ctx: Context, p: Palette, label: String, selected: Boolean, picture: View, onClick: () -> Unit): View =
@@ -73,10 +62,7 @@ object Components {
         }
 
     fun swatch(ctx: Context, color: Int): View = View(ctx).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(color)
-        }
+        background = Ui.oval(color)
     }
 
     /** Rows grouped in one rounded block, like the menus. */
@@ -113,13 +99,16 @@ object Components {
         value: String? = null,
         color: Int = p.text,
         chevron: Boolean = false,
-        inset: Int = Ui.SPACE_XL,
+        /** From the edge to the icon or label: [Ui.SPACE_L] in a group; [Ui.SPACE_XL] in a sheet, in line with its title. */
+        inset: Int = Ui.SPACE_L,
         /** Shown before the value: a color dot or a shape. */
         trailing: View? = null,
         /** A second line under the label, for values too long to sit on the right. */
         subtitle: String? = null,
         /** The icon's own color, as on Settings' main page, where each row's icon has one. */
         iconColor: Int? = null,
+        /** At the far end, after the value: a button (Turn on). */
+        end: View? = null,
         onClick: () -> Unit,
     ): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -143,7 +132,7 @@ object Components {
             if (subtitle != null) addView(TextView(ctx).apply {
                 text = subtitle
                 style(TextStyle.Secondary, p.textSecondary)
-                maxLines = 2
+                maxLines = 3
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(ctx, Ui.SPACE_XS), 0, 0)
             })
@@ -159,6 +148,7 @@ object Components {
                 setPadding(dp(ctx, Ui.SPACE_S), 0, 0, 0)
             })
         }
+        if (end != null) addView(end, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 36)).apply { marginStart = dp(ctx, Ui.SPACE_S) })
         if (chevron) {
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_chevron_right)
@@ -279,11 +269,26 @@ object Components {
             setPadding(dp(ctx, Ui.SPACE_L + 4), 0, dp(ctx, Ui.SPACE_L + 6), 0)
         }
 
-    fun pillButton(ctx: Context, text: String, fill: Int, color: Int, onClick: () -> Unit) = TextView(ctx).apply {
+    /** A line icon in [color], from the app's own drawings. */
+    fun icon(ctx: Context, res: Int, color: Int) = ImageView(ctx).apply {
+        setImageResource(res)
+        imageTintList = ColorStateList.valueOf(color)
+    }
+
+    /** A button that's only its words, the width it's given: Delete, Close, Not now. */
+    fun textButton(ctx: Context, text: String, color: Int, onClick: () -> Unit) = TextView(ctx).apply {
         this.text = text
         gravity = Gravity.CENTER
         style(TextStyle.Label, color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        background = Ui.pressable(ctx, Ui.RADIUS_PILL)
+        isFocusable = true
+        setOnClickListener { onClick() }
+    }
+
+    fun pillButton(ctx: Context, text: String, fill: Int, color: Int, onClick: () -> Unit) = TextView(ctx).apply {
+        this.text = text
+        gravity = Gravity.CENTER
+        style(TextStyle.Button, color)
         setPadding(dp(ctx, Ui.SPACE_L + 4), 0, dp(ctx, Ui.SPACE_L + 4), 0)
         background = Ui.rounded(ctx, fill, Ui.RADIUS_PILL)
         foreground = Ui.pressable(ctx, Ui.RADIUS_PILL)
@@ -529,13 +534,6 @@ object Components {
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    fun dot(ctx: Context, color: Int): View = View(ctx).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(color)
-        }
-    }
-
     /** The outline of an icon shape, as a plain filled glyph (no app icon inside). */
     fun shapeGlyph(ctx: Context, shape: IconShape, color: Int): View = object : View(ctx) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
@@ -605,8 +603,8 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
             else -> p.surface
         }
         val textColor = if (dark) 0xFFFFFFFF.toInt() else if (kind == Kind.THEME_LIGHT || kind == Kind.THEME_PHONE) 0xFF1B1C1F.toInt() else p.text
-        val ink = (textColor and 0xFFFFFF) or 0x47000000
-        val strong = (textColor and 0xFFFFFF) or 0xD9000000.toInt()
+        val ink = textColor.withAlpha(0x47)
+        val strong = textColor.withAlpha(0xD9)
 
         r.set(x0, 0f, x0 + w, h)
         paint.style = android.graphics.Paint.Style.FILL
@@ -646,7 +644,7 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
                 // the light page with its right half dark.
                 fun page(darkPage: Boolean) {
                     val text = if (darkPage) 0xFFFFFFFF.toInt() else 0xFF1B1C1F.toInt()
-                    val lines = (text and 0xFFFFFF) or 0x47000000
+                    val lines = text.withAlpha(0x47)
                     val group = if (darkPage) 0xFF3A3B3F.toInt() else 0xFFE4E2DF.toInt()
                     paint.color = if (darkPage) DARK else LIGHT
                     r.set(x0, 0f, x0 + w, h)
@@ -682,7 +680,7 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
                 // The categories as round tabs in a bar along the bottom, the open one filled.
                 val barH = icon * 0.95f
                 val barTop = h - margin - barH
-                bar(left - margin * 0.35f, barTop, inner + margin * 0.7f, barH, (textColor and 0xFFFFFF) or 0x1A000000)
+                bar(left - margin * 0.35f, barTop, inner + margin * 0.7f, barH, textColor.withAlpha(0x1A))
                 val dot = barH * 0.22f
                 val firstX = left - margin * 0.35f + barH / 2
                 val step = (inner + margin * 0.7f - barH) / 3
@@ -724,7 +722,7 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
         // The phone's edge.
         paint.style = android.graphics.Paint.Style.STROKE
         paint.strokeWidth = resources.displayMetrics.density
-        paint.color = (p.text and 0xFFFFFF) or 0x2E000000
+        paint.color = p.text.withAlpha(0x2E)
         val half = paint.strokeWidth / 2
         r.set(x0 + half, half, x0 + w - half, h - half)
         canvas.drawRoundRect(r, corner, corner, paint)

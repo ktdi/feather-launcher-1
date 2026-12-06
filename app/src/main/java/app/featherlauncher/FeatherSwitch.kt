@@ -82,7 +82,7 @@ class FeatherSwitch(context: Context, private val p: Palette, initial: Boolean) 
 
         // The track: outlined when off, filled with the accent when on.
         paint.style = Paint.Style.FILL
-        val off = if (onWall) (p.onWall and 0xFFFFFF) or 0x1F000000 else p.surfaceHigh
+        val off = if (onWall) p.onWall.withAlpha(0x1F) else p.surfaceHigh
         val on = if (onWall) p.onWall else p.accent
         val thumb = if (onWall) p.drawer or 0xFF000000.toInt() else p.onAccent
         paint.color = colors.evaluate(progress, off, on) as Int

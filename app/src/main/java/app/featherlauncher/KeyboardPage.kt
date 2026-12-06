@@ -19,11 +19,11 @@ class KeyboardPage(private val s: SettingsActivity) {
 
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(when {
-            !enabled -> Components.row(s, p, 0, "Turn on Feather Keyboard", chevron = true, inset = Ui.SPACE_L) {
-                s.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            !enabled -> Components.row(s, p, 0, "Turn on Feather Keyboard", chevron = true) {
+                turnOn(s)
             }
-            !selected -> Components.row(s, p, 0, "Use Feather Keyboard", chevron = true, inset = Ui.SPACE_L) { use() }
-            else -> Components.row(s, p, 0, "Keyboard", "Feather Keyboard", chevron = true, inset = Ui.SPACE_L) {
+            !selected -> Components.row(s, p, 0, "Use Feather Keyboard", chevron = true) { use() }
+            else -> Components.row(s, p, 0, "Keyboard", "Feather Keyboard", chevron = true) {
                 s.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
             }
         })))
@@ -59,10 +59,10 @@ class KeyboardPage(private val s: SettingsActivity) {
         content.addView(s.spacer())
         val added = Language.ALL.sumOf { TypingData.predictor(s, it).user.added().size }
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, 0, "Your words", if (added == 0) "None" else added.toString(), chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "Your words", if (added == 0) "None" else added.toString(), chevron = true) {
                 s.open(SettingsActivity.Page.WORDS)
             },
-            Components.row(s, p, 0, "Forget learned words", inset = Ui.SPACE_L) { forget() },
+            Components.row(s, p, 0, "Forget learned words") { forget() },
         )))
 
         content.addView(s.heading(p, "Number keys"))
@@ -88,7 +88,7 @@ class KeyboardPage(private val s: SettingsActivity) {
         val content = s.content
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, R.drawable.ic_add, "Add a word", inset = Ui.SPACE_L) {
+            Components.row(s, p, R.drawable.ic_add, "Add a word") {
                 s.overlays.showInput("Add a word", "", "Word", action = "Add") { text ->
                     val word = text.trim().split(' ').first()
                     if (word.isNotEmpty()) {
@@ -101,7 +101,7 @@ class KeyboardPage(private val s: SettingsActivity) {
                         val predictor = TypingData.predictor(s, language)
                         // Curses and the like are never suggested, so they aren't added either.
                         if (predictor.isBlocked(word)) {
-                            android.widget.Toast.makeText(s, "This word can't be added", android.widget.Toast.LENGTH_SHORT).show()
+                            s.toast("This word can't be added")
                             return@showInput
                         }
                         predictor.user.add(Letters.withFinals(word))
@@ -119,7 +119,7 @@ class KeyboardPage(private val s: SettingsActivity) {
             content.addView(s.heading(p, language.englishName))
             content.addView(s.spacer())
             content.addView(Components.group(s, p, words.map { word ->
-                Components.row(s, p, 0, word, inset = Ui.SPACE_L) {
+                Components.row(s, p, 0, word) {
                     predictor.user.remove(word)
                     predictor.ownWordsChanged()
                     TypingData.saveNow()
@@ -130,12 +130,27 @@ class KeyboardPage(private val s: SettingsActivity) {
         content.addView(Components.footnote(s, p, "Feather Keyboard suggests these words as you type. Tap a word to remove it."))
     }
 
-    /** Switches to Feather Keyboard: straight away when Feather's accessibility service can, or with Android's list. */
     private fun use() {
-        val id = s.getSystemService(InputMethodManager::class.java).enabledInputMethodList.firstOrNull { it.packageName == s.packageName }?.id
-        val switched = id != null && LauncherService.running?.softKeyboardController?.switchToInputMethod(id) == true
-        if (!switched) s.getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+        use(s)
         s.root.postDelayed({ s.build() }, 300)
+    }
+
+    companion object {
+        /** Android's keyboard settings, where Feather Keyboard is turned on. */
+        fun turnOn(context: android.content.Context) =
+            context.startSafely(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS), newTask = true)
+
+        /**
+         * Switches to Feather Keyboard: straight away when Feather's accessibility service can
+         * (true), or with Android's list of keyboards to pick it from.
+         */
+        fun use(context: android.content.Context): Boolean {
+            val imm = context.getSystemService(InputMethodManager::class.java)
+            val id = imm.enabledInputMethodList.firstOrNull { it.packageName == context.packageName }?.id
+            val switched = id != null && LauncherService.running?.softKeyboardController?.switchToInputMethod(id) == true
+            if (!switched) imm.showInputMethodPicker()
+            return switched
+        }
     }
 
     private fun forget() {

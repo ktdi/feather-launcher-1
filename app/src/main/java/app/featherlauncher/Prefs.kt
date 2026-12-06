@@ -9,8 +9,6 @@ class Prefs(context: Context) {
     private val sp = context.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private val launches = context.getSharedPreferences("launches", Context.MODE_PRIVATE)
 
-    val hasDock: Boolean get() = sp.contains("dock")
-
     var colorStyle: ColorStyle
         get() = runCatching { ColorStyle.valueOf(sp.getString("color_style", null)!!) }.getOrDefault(ColorStyle.WALLPAPER)
         set(value) = sp.edit().putString("color_style", value.name).apply()
@@ -118,11 +116,6 @@ class Prefs(context: Context) {
         return List(DOCK_SIZE) { saved.getOrNull(it) }
     }
 
-    fun setDock(slot: Int, key: String?) {
-        dock = dock.toMutableList().also { it[slot] = key }
-        sp.edit().putString("dock", dock.joinToString("|") { it.orEmpty() }).apply()
-    }
-
     fun setHidden(key: String, hide: Boolean) {
         hidden = if (hide) hidden + key else hidden - key
         sp.edit().putStringSet("hidden", hidden).apply()
@@ -133,11 +126,6 @@ class Prefs(context: Context) {
             val (id, height) = part.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
             WidgetSpec(id.toIntOrNull() ?: return@mapNotNull null, height.toIntOrNull() ?: return@mapNotNull null)
         }
-
-    fun setWidgets(specs: List<WidgetSpec>) {
-        widgetList = specs
-        sp.edit().putString("widgets", specs.joinToString(",") { "${it.id}:${it.heightDp}" }).apply()
-    }
 
     /** The clock or Up next [id] sits on a card (Solid, as it starts out) rather than straight on the wallpaper (Transparent). */
     fun widgetSolid(id: Long) = sp.getBoolean("clock_solid_$id", true)

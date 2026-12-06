@@ -3,7 +3,6 @@ package app.featherlauncher
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import java.io.File
 
 /**
@@ -42,8 +41,8 @@ object CurrentWallpaper {
         return State(
             title = home ?: lock,
             detail = if (lock != null && home != null && lock != home) "Lock screen: $lock" else null,
-            lock = small(file(context, true), width),
-            home = small(file(context, false), width),
+            lock = Pictures.decodeSampled(file(context, true), width),
+            home = Pictures.decodeSampled(file(context, false), width),
         )
     }
 
@@ -73,7 +72,7 @@ object CurrentWallpaper {
                 State("Weather", "Follows the weather and the time of day", picture, picture)
             }
             prefs.shuffleOn -> {
-                val picture = Shuffle.current(context)?.let { small(it, width) }
+                val picture = Shuffle.current(context)?.let { Pictures.decodeSampled(it, width) }
                 State("Photo Shuffle", "${Shuffle.sourceName(prefs)} · ${prefs.shuffleEvery.label}", picture, picture)
             }
             else -> null
@@ -119,15 +118,5 @@ object CurrentWallpaper {
     private fun ids(context: Context): String {
         val manager = WallpaperManager.getInstance(context)
         return "${manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM)}/${manager.getWallpaperId(WallpaperManager.FLAG_LOCK)}"
-    }
-
-    /** [file]'s picture, read no bigger than needed to be [width] pixels wide. */
-    private fun small(file: File, width: Int): Bitmap? {
-        if (!file.exists()) return null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.path, bounds)
-        var sample = 1
-        while (bounds.outWidth / (sample * 2) >= width) sample *= 2
-        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 }

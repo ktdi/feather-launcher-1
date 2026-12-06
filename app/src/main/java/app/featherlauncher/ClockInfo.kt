@@ -152,7 +152,7 @@ class ClockInfo(private val context: Context) {
         // As the calendar would answer: the ones that overlap the span, all-day ones first.
         // Day by day: on each day, all-day ones first.
         return instances(from, to).filter { it.end > from && it.begin < to }
-            .sortedWith(compareBy<Event> { localDay(maxOf(it.begin, from)) }.thenByDescending { it.allDay }.thenBy { it.begin })
+            .sortedWith(compareBy<Event> { dayStart(maxOf(it.begin, from)) }.thenByDescending { it.allDay }.thenBy { it.begin })
             .take(limit)
             .map { Event(it.id, it.title, it.begin, it.allDay, it.end, it.color) }
     }
@@ -203,11 +203,6 @@ class ClockInfo(private val context: Context) {
     }
 
     /** The local midnight at the start of the day [time] falls in. */
-    private fun localDay(time: Long) = java.util.Calendar.getInstance().apply {
-        timeInMillis = time
-        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
     /** Local midnight on the date that [utcMidnight] is midnight of in UTC. */
     private fun fromUtcDay(utcMidnight: Long): Long {
         val utc = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = utcMidnight }

@@ -14,6 +14,7 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import app.featherlauncher.keyboard.FeatherKeyboard
+import app.featherlauncher.keyboard.HeldRepeat
 
 /**
  * The launcher's accessibility service. It sees which app comes to the front however it was
@@ -113,7 +114,7 @@ class LauncherService : AccessibilityService() {
             if (code !in owned) return false
             if (!down) {
                 owned -= code
-                if (code == KeyEvent.KEYCODE_BACK) main.removeCallbacks(backRepeat)
+                if (code == KeyEvent.KEYCODE_BACK) backRepeat.stop()
                 release(code)
             }
             return true
@@ -127,7 +128,7 @@ class LauncherService : AccessibilityService() {
             if (FeatherKeyboard.running?.deleteForBack() != true) return false
             owned += code
             held += code
-            main.postDelayed(backRepeat, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+            backRepeat.start()
             return true
         }
 
@@ -228,12 +229,8 @@ class LauncherService : AccessibilityService() {
 
     private val pressActions = HashMap<Int, () -> Unit>()
 
-    /** Back held while the keyboard deletes: another letter every [BACK_REPEAT_MS] until it's let go or nothing's left. */
-    private val backRepeat: Runnable = object : Runnable {
-        override fun run() {
-            if (FeatherKeyboard.running?.deleteForBack() == true) main.postDelayed(this, BACK_REPEAT_MS)
-        }
-    }
+    /** Back held while the keyboard deletes: it keeps deleting until it's let go or nothing's left. */
+    private val backRepeat = HeldRepeat { FeatherKeyboard.running?.deleteForBack() == true }
 
     /**
      * Does [action] if [code], a number left to the lock screen, is still down when the long press
@@ -363,8 +360,6 @@ class LauncherService : AccessibilityService() {
 
     companion object {
         private const val DOUBLE_PRESS_MS = 300L
-        /** Back held while deleting: a letter this often, as holding Delete does on other keyboards. */
-        private const val BACK_REPEAT_MS = 50L
 
         /** Set by settings while it waits for the user to press the key for a shortcut. */
         @Volatile var capturing = false

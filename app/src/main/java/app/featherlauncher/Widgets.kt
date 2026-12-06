@@ -24,7 +24,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import android.widget.Toast
 import java.text.Collator
 import java.util.concurrent.Executors
 import kotlin.math.ceil
@@ -589,7 +588,7 @@ class Widgets(
             host.startAppWidgetConfigureActivityForResult(activity, pendingId, 0, REQUEST_CONFIGURE, setupOptions())
         } catch (e: Exception) {
             cancelPending()
-            Toast.makeText(activity, "This widget can't be set up", Toast.LENGTH_SHORT).show()
+            activity.toast("This widget can't be set up")
         }
     }
 

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Rect
-import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -15,7 +14,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -61,8 +59,7 @@ class OnboardingActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
+        Pages.setUp(this) { back() }
         prefs = Prefs(this)
         introDone = savedInstanceState?.getBoolean(INTRO_DONE) ?: false
         val dark = when (prefs.themeMode) {
@@ -94,7 +91,6 @@ class OnboardingActivity : Activity() {
             before?.invoke()
             if (onAppListPage) show(step, animate = false)
         }.also { repo.onChanged = it }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         show(saved.getInt("step", 0).coerceIn(0, steps.size - 1), animate = false)
     }
 
@@ -106,8 +102,7 @@ class OnboardingActivity : Activity() {
      * was set before then when the activity is started afresh (as it is on becoming the home app).
      */
     private fun applyBars() {
-        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (darkBars) 0 else light, light)
+        Pages.barIcons(this, darkBars)
     }
 
     override fun onAttachedToWindow() {
@@ -159,11 +154,7 @@ class OnboardingActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         LastInput.key(event)
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) back()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
+        return Pages.backKey(event) { back() } || super.dispatchKeyEvent(event)
     }
 
     private fun next() {
@@ -193,7 +184,7 @@ class OnboardingActivity : Activity() {
             val shift = dp(40f) * if (forward) 1 else -1
             page.alpha = 0f
             page.translationX = shift
-            page.animate().alpha(1f).translationX(0f).setDuration(280).setInterpolator(DecelerateInterpolator(2f)).start()
+            page.animate().alpha(1f).translationX(0f).setDuration(280).setInterpolator(Motion.settle).start()
             old.forEach { v ->
                 v.animate().alpha(0f).translationX(-shift).setDuration(180).withEndAction { root.removeView(v) }.start()
             }
@@ -304,10 +295,7 @@ class OnboardingActivity : Activity() {
                         gravity = Gravity.CENTER_VERTICAL
                         setPadding(dp(if (c == null) 14 else 10), 0, dp(14), 0)
                         background = Ui.rounded(context, if (on) palette.onWall else palette.glass, Ui.RADIUS_PILL)
-                        if (c != null) addView(ImageView(context).apply {
-                            setImageResource(c.iconRes)
-                            imageTintList = ColorStateList.valueOf(fg)
-                        }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
+                        if (c != null) addView(Components.icon(context, c.iconRes, fg), LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
                         addView(TextView(context).apply {
                             text = c?.name ?: "All"
                             style(TextStyle.Label, fg)
@@ -330,10 +318,7 @@ class OnboardingActivity : Activity() {
                 shown.take(6).forEach { c ->
                     val on = c.id == first?.id
                     addView(FrameLayout(context).apply {
-                        addView(ImageView(context).apply {
-                            setImageResource(if (on) c.filledIconRes else c.iconRes)
-                            imageTintList = ColorStateList.valueOf(if (on) palette.onWall else palette.onWallSecondary)
-                        }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                        addView(Components.icon(context, if (on) c.filledIconRes else c.iconRes, if (on) palette.onWall else palette.onWallSecondary), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
                     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
                 }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
@@ -365,15 +350,9 @@ class OnboardingActivity : Activity() {
         })
         return setupPage("Feather Keyboard", "One keyboard for the keypad and the screen.", list,
             primary = when {
-                !enabled -> "Turn on Feather Keyboard" to {
-                    runCatching { startActivity(Intent(android.provider.Settings.ACTION_INPUT_METHOD_SETTINGS)) }
-                    Unit
-                }
+                !enabled -> "Turn on Feather Keyboard" to { KeyboardPage.turnOn(this) }
                 !selected -> "Use Feather Keyboard" to {
-                    val imm = getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-                    val id = imm.enabledInputMethodList.firstOrNull { it.packageName == packageName }?.id
-                    val switched = id != null && LauncherService.running?.softKeyboardController?.switchToInputMethod(id) == true
-                    if (switched) show(step, animate = false) else imm.showInputMethodPicker()
+                    if (KeyboardPage.use(this)) show(step, animate = false)
                 }
                 else -> "Continue" to ::next
             },
@@ -489,8 +468,7 @@ class OnboardingActivity : Activity() {
             val text = body?.let {
                 TextView(context).apply {
                     this.text = it
-                    style(TextStyle.Body, brand.inkSecondary)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    style(TextStyle.Heading, brand.inkSecondary)
                     gravity = Gravity.CENTER
                     setLineSpacing(0f, 1.25f)
                     // short lines read better than ones running the width of a wide screen
@@ -516,25 +494,7 @@ class OnboardingActivity : Activity() {
                 })
             }
             if (dots) addView(stepDots().apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24)).apply { bottomMargin = dp(Ui.SPACE_M) })
-            note?.let {
-                addView(TextView(context).apply {
-                    this.text = it
-                    style(TextStyle.Caption, brand.inkTertiary)
-                    gravity = Gravity.CENTER
-                    breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(Ui.SPACE_M) })
-            }
-            addView(brandButton(primary.first, primary.second), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-            if (secondary != null) {
-                addView(TextView(context).apply {
-                    this.text = secondary.first
-                    gravity = Gravity.CENTER
-                    style(TextStyle.Label, brand.accent)
-                    background = Ui.pressable(context, Ui.RADIUS_PILL)
-                    isFocusable = true
-                    setOnClickListener { secondary.second() }
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
-            }
+            addActions(note, primary, secondary)
         }
     }
 
@@ -578,18 +538,7 @@ class OnboardingActivity : Activity() {
                 bottomMargin = dp(if (small) Ui.SPACE_M else Ui.SPACE_XL)
             })
             addView(scroller(middle, keypadScrolls), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = dp(Ui.SPACE_M) })
-            note?.let {
-                addView(TextView(context).apply {
-                    this.text = it
-                    style(TextStyle.Caption, brand.inkTertiary)
-                    gravity = Gravity.CENTER
-                    breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(Ui.SPACE_M) })
-            }
-            addView(brandButton(primary.first, primary.second), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-            secondary?.let { (label, action) ->
-                addView(textButton(label, action), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
-            }
+            addActions(note, primary, secondary)
         }
     }
 
@@ -606,14 +555,23 @@ class OnboardingActivity : Activity() {
     }
 
     /** A quieter choice in Feather's blue: a word, no button around it. */
-    private fun textButton(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        gravity = Gravity.CENTER
-        style(TextStyle.Label, brand.accent)
-        background = Ui.pressable(context, Ui.RADIUS_PILL)
-        isFocusable = true
-        setOnClickListener { onClick() }
+    /** The foot of every page: an optional [note], the [primary] button, and an optional quieter [secondary] one. */
+    private fun LinearLayout.addActions(note: String?, primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>?) {
+        note?.let {
+            addView(TextView(context).apply {
+                this.text = it
+                style(TextStyle.Caption, brand.inkTertiary)
+                gravity = Gravity.CENTER
+                breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(Ui.SPACE_M) })
+        }
+        addView(brandButton(primary.first, primary.second), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
+        secondary?.let { (label, action) ->
+            addView(textButton(label, action), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
+        }
     }
+
+    private fun textButton(label: String, onClick: () -> Unit) = Components.textButton(this, label, brand.accent, onClick)
 
     /** Settings rows in a rounded group, as in Settings, the width of the page. */
     private fun group(rows: List<View>) = Components.group(this, palette, rows).apply {
@@ -655,52 +613,8 @@ class OnboardingActivity : Activity() {
         }
     }
 
-    /**
-     * An icon in a soft circle, what and what it does. With [onClick] it's a row to tap, with a
-     * chevron when it opens a page or a small [action] button when it does something here.
-     */
-    private fun tipRow(icon: Int, what: String, does: String, chevron: Boolean = false, action: String? = null,
-                       onClick: (() -> Unit)? = null) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        if (onClick != null) {
-            background = android.graphics.drawable.InsetDrawable(Ui.pressable(context, Components.GROUP_RADIUS - 4), dp(4))
-            isFocusable = true
-            setOnClickListener { onClick() }
-        }
-        // After the background, which would otherwise replace it.
-        setPadding(dp(Ui.SPACE_L), dp(Ui.SPACE_M), dp(Ui.SPACE_L), dp(Ui.SPACE_M))
-        addView(FrameLayout(context).apply {
-            background = Ui.rounded(context, brand.soft, Ui.RADIUS_PILL)
-            addView(ImageView(context).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(brand.accent)
-            }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(context).apply {
-                text = what
-                style(TextStyle.Label, brand.ink)
-            })
-            addView(TextView(context).apply {
-                text = does
-                style(TextStyle.Secondary, brand.inkSecondary)
-                setPadding(0, dp(2), 0, 0)
-            })
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(Ui.SPACE_L) })
-        if (chevron) addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_chevron_right)
-            imageTintList = ColorStateList.valueOf(brand.inkTertiary)
-        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(Ui.SPACE_S) })
-        if (action != null) addView(Components.pillButton(context, action, brand.accent, brand.onAccent) { onClick?.invoke() }.apply {
-            isFocusable = false
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(Ui.SPACE_S) })
-    }
-
     private fun isHome() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
 
-    private fun dp(value: Int) = Ui.dp(this, value)
     private fun dp(value: Float) = value * resources.displayMetrics.density
 
     // endregion

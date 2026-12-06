@@ -18,25 +18,17 @@ class NotificationSettings(private val s: SettingsActivity) {
         // Asked for once there's a filter, or an app limit holding notifications, that needs it.
         val needed = store.filters.isNotEmpty() || AppLimits.get(s).limits.any { it.holdNotifications }
         if (needed && !NotificationService.isEnabled(s)) {
-            content.addView(s.spacer())
-            content.addView(Components.group(s, p, listOf(
-                Components.row(s, p, R.drawable.ic_unlock, "Notification access", "Off", color = p.danger,
-                    chevron = true, inset = Ui.SPACE_L) {
-                    Setup.NOTIFICATIONS.start(s)
-                },
-            )))
-            content.addView(Components.footnote(s, p,
-                "Filters and held notifications need this. Open ${s.getString(R.string.app_name)} in the list and turn it on."))
+            Setup.ask(s, p, Setup.NOTIFICATIONS, "Filters and held notifications need this")
         }
 
         content.addView(s.heading(p, "Filters"))
         content.addView(s.spacer())
         val rows = store.filters.map { f ->
             Components.row(s, p, 0, appName(f.app), subtitle = summary(f),
-                color = if (f.enabled) p.text else p.textTertiary, chevron = true, inset = Ui.SPACE_L) {
+                color = if (f.enabled) p.text else p.textTertiary, chevron = true) {
                 edit(f, isNew = false)
             }
-        } + Components.row(s, p, R.drawable.ic_add, "Add filter", color = p.accent, inset = Ui.SPACE_L) {
+        } + Components.row(s, p, R.drawable.ic_add, "Add filter", color = p.accent) {
             edit(NotificationFilter(System.currentTimeMillis(), null, emptyList()), isNew = true)
         }
         content.addView(Components.group(s, p, rows))
@@ -48,7 +40,7 @@ class NotificationSettings(private val s: SettingsActivity) {
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "Hidden notifications", if (count == 0) "None" else count.toString(),
-                chevron = true, inset = Ui.SPACE_L) { s.open(SettingsActivity.Page.NOTIFICATION_HISTORY) },
+                chevron = true) { s.open(SettingsActivity.Page.NOTIFICATION_HISTORY) },
         )))
     }
 
@@ -93,11 +85,11 @@ class NotificationSettings(private val s: SettingsActivity) {
 
         content.addView(s.spacer())
         content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, 0, "App", appName(f.app), chevron = true, inset = Ui.SPACE_L) {
+            Components.row(s, p, 0, "App", appName(f.app), chevron = true) {
                 pickApp(f.app) { update(f.copy(app = it)) }
             },
             Components.row(s, p, 0, "Words or phrases",
-                subtitle = if (f.words.isEmpty()) "Any notification" else f.words.joinToString(", "), chevron = true, inset = Ui.SPACE_L) {
+                subtitle = if (f.words.isEmpty()) "Any notification" else f.words.joinToString(", "), chevron = true) {
                 // Kept however the sheet is closed: clearing the words and swiping it away means no words.
                 s.overlays.showInputAllowingEmpty("Words or phrases", f.words.joinToString(", "), "sale, promo code", saveOnClose = true) {
                     update(f.copy(words = NotificationFilter.parseWords(it)))
@@ -121,7 +113,7 @@ class NotificationSettings(private val s: SettingsActivity) {
             content.addView(s.spacer())
             content.addView(Components.group(s, p, listOf(
                 Components.row(s, p, 0, "Hide notifications", f.during?.let(::limitName)?.let { "During $it" } ?: "Always",
-                    chevron = true, inset = Ui.SPACE_L) {
+                    chevron = true) {
                     Components.choiceSheet(s, p, s.overlays, "Hide notifications",
                         listOf("Always" to null) + limits.map { "During ${it.name}" to null },
                         limits.indexOfFirst { it.id == f.during } + 1) { i ->
@@ -145,7 +137,7 @@ class NotificationSettings(private val s: SettingsActivity) {
         s.barAction("Save") {
             if (f.app == null && f.words.isEmpty()) {
                 // That would hide every notification on the phone.
-                android.widget.Toast.makeText(s, "Choose an app or add words first", android.widget.Toast.LENGTH_SHORT).show()
+                s.toast("Choose an app or add words first")
                 return@barAction
             }
             store.put(s.filterDraft ?: f)
@@ -158,18 +150,11 @@ class NotificationSettings(private val s: SettingsActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), 0)
             run {
-                addView(TextView(s).apply {
-                    text = "Delete filter"
-                    gravity = Gravity.CENTER
-                    style(TextStyle.Label, p.danger)
-                    background = Ui.pressable(s, Ui.RADIUS_PILL)
-                    isFocusable = true
-                    setOnClickListener {
-                        s.confirm("Delete filter?", "The notifications it hides will show again.", "Delete", "Cancel") {
-                            store.remove(f.id)
-                            s.filterDraft = null
-                            s.open(SettingsActivity.Page.NOTIFICATIONS)
-                        }
+                addView(Components.textButton(s, "Delete filter", p.danger) {
+                    s.confirm("Delete filter?", "The notifications it hides will show again.", "Delete", "Cancel") {
+                        store.remove(f.id)
+                        s.filterDraft = null
+                        s.open(SettingsActivity.Page.NOTIFICATIONS)
                     }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)).apply { topMargin = s.dp(Ui.SPACE_S) })
             }
@@ -228,17 +213,10 @@ class NotificationSettings(private val s: SettingsActivity) {
         content.addView(Components.group(s, p, history.map { h -> historyRow(p, h) }))
         content.addView(LinearLayout(s).apply {
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_L), 0)
-            addView(TextView(s).apply {
-                text = "Clear history"
-                gravity = Gravity.CENTER
-                style(TextStyle.Label, p.danger)
-                background = Ui.pressable(s, Ui.RADIUS_PILL)
-                isFocusable = true
-                setOnClickListener {
-                    s.confirm("Clear history?", "The hidden notifications listed here will be deleted.", "Clear", "Cancel") {
-                        store.clearHistory()
-                        s.build()
-                    }
+            addView(Components.textButton(s, "Clear history", p.danger) {
+                s.confirm("Clear history?", "The hidden notifications listed here will be deleted.", "Clear", "Cancel") {
+                    store.clearHistory()
+                    s.build()
                 }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)))
         })

@@ -23,6 +23,18 @@ object Ui {
         v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(v, flags)
     }
 
+    /** A circle in [color], with an optional [stroke] ring [strokePx] wide. */
+    fun oval(color: Int, stroke: Int = 0, strokePx: Int = 0) = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(color)
+        if (strokePx > 0) setStroke(strokePx, stroke)
+    }
+
+    /** Puts the keyboard away from [v]'s window. */
+    fun hideKeyboard(v: View) {
+        v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
+    }
+
     const val SPACE_XS = 4
     const val SPACE_S = 8
     const val SPACE_M = 12
@@ -41,10 +53,6 @@ object Ui {
     /** Side and bottom margin of the dock and tab bar, so they line up across screens. */
     const val BAR_MARGIN = 16
 
-    const val ROW_HEIGHT = 52
-    const val ICON_ROW = 40
-    const val ICON_GRID = 56
-
     val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     fun dp(context: Context, value: Number): Int = (value.toFloat() * context.resources.displayMetrics.density).roundToInt()
@@ -60,7 +68,7 @@ object Ui {
             setSize(dp(ctx, 2), 0)
             cornerRadius = dp(ctx, 1).toFloat()
         }
-        field.highlightColor = (color and 0xFFFFFF) or 0x40000000
+        field.highlightColor = color.withAlpha(0x40)
         field.textSelectHandle?.mutate()?.let { it.setTint(color); field.setTextSelectHandle(it) }
         field.textSelectHandleLeft?.mutate()?.let { it.setTint(color); field.setTextSelectHandleLeft(it) }
         field.textSelectHandleRight?.mutate()?.let { it.setTint(color); field.setTextSelectHandleRight(it) }
@@ -81,7 +89,7 @@ object Ui {
     fun focusRing(context: Context, radiusDp: Int, color: Int = FOCUS_NEUTRAL): Drawable =
         android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
-                setStroke(dp(context, 2), (color and 0xFFFFFF) or 0xD9000000.toInt())
+                setStroke(dp(context, 2), color.withAlpha(0xD9))
                 cornerRadius = dp(context, radiusDp).toFloat()
             })
             addState(intArrayOf(), android.graphics.drawable.ColorDrawable(0))
@@ -132,10 +140,14 @@ object Ui {
 
 enum class TextStyle(val sp: Float, val bold: Boolean, val caps: Boolean = false, val spacing: Float = 0f) {
     Title(20f, true),
+    /** A heading over part of a page. */
+    Heading(17f, true),
     Body(16f, false),
     Label(15f, true),
     Secondary(14f, false),
     Caption(12f, true),
+    /** The words on a button. */
+    Button(14f, true),
     Section(14f, true),
 }
 
@@ -149,4 +161,44 @@ fun TextView.style(style: TextStyle, color: Int) {
 }
 
 fun View.dp(value: Number) = Ui.dp(context, value)
+fun Context.dp(value: Number) = Ui.dp(this, value)
+
+/** This color, see-through: [alpha] 0 (clear) to 255 (solid). */
+fun Int.withAlpha(alpha: Int) = (this and 0xFFFFFF) or (alpha.coerceIn(0, 255) shl 24)
+
+/** This color, see-through: [alpha] 0 (clear) to 1 (solid). */
+fun Int.withAlpha(alpha: Float) = withAlpha(Math.round(alpha * 255))
+
+/** Between colors [a] and [b], [t] of the way (0 is [a], 1 is [b]), solid. */
+fun mix(a: Int, b: Int, t: Float): Int {
+    fun ch(shift: Int) = Math.round(((a shr shift) and 0xFF) + (((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * t).coerceIn(0, 255)
+    return android.graphics.Color.rgb(ch(16), ch(8), ch(0))
+}
+
+/** No: [view] shakes side to side with a reject buzz (the last page can't be hidden, a wrong PIN). */
+fun View.shake() {
+    performHapticFeedback(android.view.HapticFeedbackConstants.REJECT)
+    val d = dp(10).toFloat()
+    android.animation.ObjectAnimator.ofFloat(this, View.TRANSLATION_X, 0f, -d, d, -d * 0.6f, d * 0.6f, 0f).setDuration(320).start()
+}
+
+/** A short message at the bottom of the screen ([long]: kept up longer). */
+fun Context.toast(text: CharSequence, long: Boolean = false) =
+    android.widget.Toast.makeText(this, text, if (long) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT).show()
+
+/** Opens [intent]; when nothing on the phone can, says so instead of crashing. */
+fun Context.startSafely(intent: android.content.Intent, newTask: Boolean = this !is android.app.Activity) {
+    try {
+        startActivity(if (newTask) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) else intent)
+    } catch (e: Exception) {
+        toast("Nothing on this phone can open that")
+    }
+}
+
+/** Where [view] is in its window, at its own size (its corner as Android gives it, scaled if it's scaled). */
+fun rectInWindow(view: View): android.graphics.Rect {
+    val location = IntArray(2)
+    view.getLocationInWindow(location)
+    return android.graphics.Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+}
 

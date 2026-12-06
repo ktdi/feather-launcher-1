@@ -6,8 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.os.Handler
-import android.os.Looper
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
@@ -33,7 +31,6 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
     var listener: Listener? = null
     /** A light buzz with each emoji or Delete touched. */
     var vibrate = true
-    private val density = resources.displayMetrics.density
     private val scroller = object : HorizontalScrollView(context) {
         override fun onScrollChanged(l: Int, t: Int, oldl: Int, oldt: Int) {
             super.onScrollChanged(l, t, oldl, oldt)
@@ -44,8 +41,7 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
     private val grid = Grid()
     private val tabs = Tabs()
     private var colors = KeyboardColors.default(false)
-    private var rowHeight = (44 * density).toInt()
-    private val handler = Handler(Looper.getMainLooper())
+    private var rowHeight = dp(44f).toInt()
 
     private var categories: List<Emojis.Category> = Emojis.categories
 
@@ -140,7 +136,7 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
                     val x = x0 + (n / rows) * cell
                     if (x + cell < from || x > to) return@forEachIndexed
                     val y = titleHeight + (n % rows) * cell
-                    canvas.drawText(e, x + cell / 2, y + cell / 2 - (paint.descent() + paint.ascent()) / 2, paint)
+                    canvas.drawText(e, x + cell / 2, paint.baseline(y + cell / 2), paint)
                 }
             }
         }
@@ -196,8 +192,8 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
         override fun onDraw(canvas: Canvas) {
             canvas.drawColor(colors.background)
             layout()
-            val inset = 2 * density
-            val radius = 6 * density
+            val inset = dp(2f)
+            val radius = dp(6f)
             val icon = rowHeight * 0.46f
             cells.forEachIndexed { i, r ->
                 val inner = RectF(r.left + inset, r.top + inset * 2, r.right - inset, r.bottom - inset * 2)
@@ -207,7 +203,7 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
                         canvas.drawRoundRect(inner, radius, radius, fill)
                         label.color = colors.text
                         label.textSize = rowHeight * 0.30f
-                        canvas.drawText("ABC", inner.centerX(), inner.centerY() - (label.descent() + label.ascent()) / 2, label)
+                        canvas.drawText("ABC", inner.centerX(), label.baseline(inner.centerY()), label)
                     }
                     cells.lastIndex -> {
                         fill.color = colors.specialKey
@@ -227,12 +223,7 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
             }
         }
 
-        private val repeat = object : Runnable {
-            override fun run() {
-                listener?.onDelete()
-                handler.postDelayed(this, 60)
-            }
-        }
+        private val repeat = HeldRepeat { listener?.onDelete(); true }
 
         @SuppressLint("ClickableViewAccessibility")
         override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -242,10 +233,10 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
                     // Delete repeats while held, as on the keys.
                     if (vibrate) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                     listener?.onDelete()
-                    handler.postDelayed(repeat, 400)
+                    repeat.start()
                 }
                 MotionEvent.ACTION_UP -> {
-                    handler.removeCallbacks(repeat)
+                    repeat.stop()
                     when (i) {
                         0 -> listener?.onLetters()
                         cells.lastIndex, -1 -> Unit
@@ -255,9 +246,14 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
                         }
                     }
                 }
-                MotionEvent.ACTION_CANCEL -> handler.removeCallbacks(repeat)
+                MotionEvent.ACTION_CANCEL -> repeat.stop()
             }
             return true
+        }
+
+        override fun onDetachedFromWindow() {
+            super.onDetachedFromWindow()
+            repeat.stop()
         }
     }
 
@@ -267,22 +263,15 @@ class EmojiPanel(context: Context) : LinearLayout(context) {
         listener?.onEmoji(emoji)
     }
 
-    override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
-        handler.removeCallbacksAndMessages(null)
-    }
 }
 
 /** The emoji used last, newest first, kept for the Recent row and search. */
 object RecentEmoji {
     private const val MAX = 32
 
-    fun list(context: Context): List<String> =
-        context.getSharedPreferences("keyboard", Context.MODE_PRIVATE).getString("recentEmoji", null)
-            ?.split(' ')?.filter { it in Emojis.all }.orEmpty()
+    fun list(context: Context): List<String> = KeyboardSettings(context).recentEmoji.filter { it in Emojis.all }
 
     fun remember(context: Context, emoji: String) {
-        val next = (listOf(emoji) + list(context).filter { it != emoji }).take(MAX)
-        context.getSharedPreferences("keyboard", Context.MODE_PRIVATE).edit().putString("recentEmoji", next.joinToString(" ")).apply()
+        KeyboardSettings(context).recentEmoji = (listOf(emoji) + list(context).filter { it != emoji }).take(MAX)
     }
 }

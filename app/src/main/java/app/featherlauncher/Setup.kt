@@ -154,42 +154,27 @@ object Setup {
 
     /** One item that's on: icon, what and why, and "Allowed"; tapping it goes where it can be changed. */
     fun allowedRow(a: Activity, p: Palette, item: Item): View =
-        Components.row(a, p, item.icon, item.allowedTitle, "Allowed", subtitle = item.why, chevron = true, inset = Ui.SPACE_L) {
+        Components.row(a, p, item.icon, item.allowedTitle, "Allowed", subtitle = item.why, chevron = true) {
             (item.manage ?: item.start)(a)
         }
 
-    /** One item: icon, what and why, and a Turn on button. */
-    fun row(a: Activity, p: Palette, item: Item, onStart: () -> Unit = {}): View = LinearLayout(a).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(Ui.dp(a, Ui.SPACE_L), Ui.dp(a, Ui.SPACE_M), Ui.dp(a, Ui.SPACE_M), Ui.dp(a, Ui.SPACE_M))
-        background = Ui.pressable(a, 0)
-        isFocusable = true
-        addView(ImageView(a).apply {
-            setImageResource(item.icon)
-            imageTintList = android.content.res.ColorStateList.valueOf(p.textSecondary)
-        }, LinearLayout.LayoutParams(Ui.dp(a, 22), Ui.dp(a, 22)))
-        addView(LinearLayout(a).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(a).apply {
-                text = item.title
-                style(TextStyle.Body, p.text)
-            })
-            addView(TextView(a).apply {
-                text = item.why
-                style(TextStyle.Secondary, p.textSecondary)
-                setPadding(0, Ui.dp(a, Ui.SPACE_XS), 0, 0)
-            })
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-            marginStart = Ui.dp(a, Ui.SPACE_L)
-            marginEnd = Ui.dp(a, Ui.SPACE_S)
-        })
+    /**
+     * Asking for what a feature needs, the same everywhere: on a settings page, under its
+     * heading, a row with [why] it's needed there and a Turn on button.
+     */
+    fun ask(s: SettingsActivity, p: Palette, item: Item, why: String) {
+        s.content.addView(s.spacer())
+        s.content.addView(Components.group(s, p, listOf(row(s, p, item, why))))
+    }
+
+    /** One item: icon, what and why, and a Turn on button; once allowed, [allowedRow]. */
+    fun row(a: Activity, p: Palette, item: Item, why: String = item.why, onStart: () -> Unit = {}): View {
         val go = {
             onStart()
             item.start(a)
         }
-        addView(Components.pillButton(a, "Turn on", p.accent, p.onAccent) { go() }.apply { isFocusable = false },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Ui.dp(a, 36)))
-        setOnClickListener { go() }
+        // The button does what the whole row does; only the row takes the keypad's highlight.
+        val turnOn = Components.pillButton(a, "Turn on", p.accent, p.onAccent) { go() }.apply { isFocusable = false }
+        return Components.row(a, p, item.icon, item.title, subtitle = why, end = turnOn) { go() }
     }
 }

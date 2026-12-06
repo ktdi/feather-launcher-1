@@ -76,6 +76,6 @@ object DictionaryCompiler {
      */
     private fun usable(word: String): Boolean =
         word.isNotEmpty() && word.length <= 40 && word.first().isLetter() && word.last().isLetter() &&
-            word.all { it.isLetter() || Letters.isJoiner(it) } &&
+            word.all(Letters::inWord) &&
             !(word.length > 1 && word.last() in "כמנצ" && Letters.isHebrew(word[word.length - 2]))
 }

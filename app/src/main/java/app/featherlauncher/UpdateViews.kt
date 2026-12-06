@@ -65,8 +65,7 @@ object UpdateViews {
         history.forEachIndexed { i, version ->
             if (several) addView(TextView(a).apply {
                 text = "Version ${version.version}"
-                style(TextStyle.Label, p.text)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                style(TextStyle.Heading, p.text)
                 setPadding(0, a.dp(if (i == 0) 0 else Ui.SPACE_XL), 0, a.dp(Ui.SPACE_XS))
             })
             val lines = parse(version.text)
@@ -148,10 +147,7 @@ object UpdateViews {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, a.dp(Ui.SPACE_XS), 0, a.dp(Ui.SPACE_XS))
         addView(View(a).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(p.textTertiary)
-            }
+            background = Ui.oval(p.textTertiary)
         }, LinearLayout.LayoutParams(a.dp(6), a.dp(6)).apply {
             topMargin = a.dp(9)
             marginStart = a.dp(2)
@@ -245,10 +241,7 @@ object UpdateViews {
     fun hint(a: Activity, p: Palette, icon: Int, text: CharSequence, color: Int = p.textSecondary): View = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(a.dp(Ui.SPACE_XL), a.dp(Ui.SPACE_S), a.dp(Ui.SPACE_XL), a.dp(Ui.SPACE_S))
-        addView(ImageView(a).apply {
-            setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(color)
-        }, LinearLayout.LayoutParams(a.dp(18), a.dp(18)).apply { topMargin = a.dp(1) })
+        addView(Components.icon(a, icon, color), LinearLayout.LayoutParams(a.dp(18), a.dp(18)).apply { topMargin = a.dp(1) })
         addView(TextView(a).apply {
             tag = HINT
             this.text = text
@@ -273,7 +266,7 @@ object UpdateViews {
             setPadding(0, 0, 0, a.dp(Ui.SPACE_L))
         }
         column.addView(header(a, p, "Feather Launcher updated", "You now have version ${release.version}"))
-        column.addView(sectionTitle(a, p, "What's new"))
+        column.addView(Components.sectionLabel(a, p, "What's new", first = true))
         val notes = scrollingNotes(a, p, release.history, a.resources.displayMetrics.heightPixels * 50 / 100)
         column.addView(notes)
         val close = Components.pillButton(a, "Close", p.accent, p.onAccent) { overlays.dismiss() }.apply {
@@ -284,12 +277,6 @@ object UpdateViews {
         column.post { close.requestFocus() }
     }
 
-    fun sectionTitle(a: Activity, p: Palette, text: String) = TextView(a).apply {
-        this.text = text
-        style(TextStyle.Section, p.textSecondary)
-        setPadding(a.dp(Ui.SPACE_XL), 0, a.dp(Ui.SPACE_XL), a.dp(Ui.SPACE_M))
-    }
-
     fun buttonParams(a: Activity) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)).apply {
         setMargins(a.dp(Ui.SPACE_XL), a.dp(Ui.SPACE_M), a.dp(Ui.SPACE_XL), 0)
     }
@@ -298,4 +285,3 @@ object UpdateViews {
     const val HINT = "hint"
 }
 
-private fun Activity.dp(value: Number) = Ui.dp(this, value)

@@ -166,10 +166,7 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
     protected fun heading(icon: Int, text: String, end: String? = null) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(ImageView(context).apply {
-            setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(WidgetStyle.accent())
-        }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+        addView(Components.icon(context, icon, WidgetStyle.accent()), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
         addView(WidgetStyle.cardText(context, 14f, WidgetStyle.label, WidgetStyle.accent()).apply { this.text = text },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (end != null) addView(WidgetStyle.cardText(context, 13f, WidgetStyle.body, WidgetStyle.onCardQuiet()).apply { this.text = end })
@@ -191,10 +188,7 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
             gravity = Gravity.CENTER_VERTICAL
             addView(FrameLayout(context).apply {
                 background = Ui.rounded(context, WidgetStyle.accentFill(), 16)
-                addView(ImageView(context).apply {
-                    setImageResource(icon)
-                    imageTintList = ColorStateList.valueOf(WidgetStyle.onAccentFill())
-                }, LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                addView(Components.icon(context, icon, WidgetStyle.onAccentFill()), LayoutParams(dp(24), dp(24), Gravity.CENTER))
             }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -217,7 +211,7 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
 
     /** A soft rounded shape where text will be, while it loads. */
     protected fun placeholder(w: Int, h: Int, color: Int) = View(context).apply {
-        background = Ui.rounded(context, (color and 0xFFFFFF) or 0x26000000, h / 2)
+        background = Ui.rounded(context, color.withAlpha(0x26), h / 2)
         layoutParams = LinearLayout.LayoutParams(dp(w), dp(h))
     }
 
@@ -229,7 +223,6 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
     protected fun time(t: Long, zone: java.util.TimeZone? = null): String =
         TimeFormat.format(context, t, zone ?: java.util.TimeZone.getDefault())
 
-    protected fun dp(v: Int) = Ui.dp(context, v)
 
     protected fun gapAbove(v: View, gap: Int) = v.also {
         it.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(gap) }
@@ -333,10 +326,7 @@ class UpNextWidget(context: Context, item: HomeItem) : CardWidget(context, item)
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(ImageView(context).apply {
-                        setImageResource(icon)
-                        imageTintList = ColorStateList.valueOf(main)
-                    }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+                    addView(Components.icon(context, icon, main), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
                     addView(fitText(main, 15f).apply { options = detail })
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
                 // Where the event is, otherwise what comes after, when there's room.
@@ -348,10 +338,7 @@ class UpNextWidget(context: Context, item: HomeItem) : CardWidget(context, item)
                 if (third != null) addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(ImageView(context).apply {
-                        setImageResource(thirdIcon!!)
-                        imageTintList = ColorStateList.valueOf(quiet)
-                    }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+                    addView(Components.icon(context, thirdIcon!!, quiet), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
                     addView(fitText(quiet, 15f).apply { options = third })
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })
@@ -468,11 +455,7 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
         val place = info.place()
         val sunset = place?.let { Zmanim.sun(now, it, Zmanim.SUNRISE, false) }
         val second = Prefs(context).let { it.secondCalendar.format(now, sunset, it.hebrewInHebrew) }
-        val midnight = Calendar.getInstance().apply {
-            timeInMillis = now
-            add(Calendar.DAY_OF_YEAR, 1)
-            set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-        }.timeInMillis
+        val midnight = dayStart(now, plusDays = 1)
         val today = info.events(now, midnight, 20)
         // The days after, each under its name, as far as two weeks ahead.
         val later = info.events(midnight, midnight + 14 * DAY, 40).filter { it.begin >= midnight || it.allDay }
@@ -535,7 +518,7 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
                 })
             }, LinearLayout.LayoutParams(dp(76), LinearLayout.LayoutParams.WRAP_CONTENT))
             // A thin line between the date and the events.
-            addView(View(context).apply { setBackgroundColor((WidgetStyle.onCard() and 0xFFFFFF) or 0x1F000000) },
+            addView(View(context).apply { setBackgroundColor(WidgetStyle.onCard().withAlpha(0x1F)) },
                 LinearLayout.LayoutParams(dp(1), LinearLayout.LayoutParams.MATCH_PARENT).apply {
                     marginStart = dp(10); marginEnd = dp(14); topMargin = dp(6); bottomMargin = dp(6)
                 })
@@ -550,7 +533,7 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
         if (today.isEmpty()) events.addView(quiet("Nothing else today"))
         var day = -1L
         later.forEach { e ->
-            val start = dayOf(maxOf(e.begin, midnight))
+            val start = dayStart(maxOf(e.begin, midnight))
             if (start != day) {
                 day = start
                 events.addView(gapAbove(WidgetStyle.cardText(context, 12f, WidgetStyle.title, WidgetStyle.accent()).apply {
@@ -564,11 +547,6 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
     }
 
     /** Midnight at the start of [t]'s day. */
-    private fun dayOf(t: Long) = Calendar.getInstance().apply {
-        timeInMillis = t
-        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-    }.timeInMillis
-
     /** One event: a bar in its calendar's color, then its name over its time. */
     private fun event(e: ClockInfo.Event) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -774,10 +752,7 @@ class WeatherWidget(context: Context, item: HomeItem) : CardWidget(context, item
                 addView(placeholder(64, 12, soft).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10) })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             if (!narrow) addView(View(context).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(0x26FFFFFF)
-                }
+                background = Ui.oval(0x26FFFFFF)
             }, LinearLayout.LayoutParams(dp(56), dp(56)))
         })
         if (narrow) return
