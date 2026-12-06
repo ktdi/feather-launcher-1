@@ -147,10 +147,7 @@ object UpdateViews {
         orientation = LinearLayout.HORIZONTAL
         setPadding(0, a.dp(Ui.SPACE_XS), 0, a.dp(Ui.SPACE_XS))
         addView(View(a).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(p.textTertiary)
-            }
+            background = Ui.oval(p.textTertiary)
         }, LinearLayout.LayoutParams(a.dp(6), a.dp(6)).apply {
             topMargin = a.dp(9)
             marginStart = a.dp(2)

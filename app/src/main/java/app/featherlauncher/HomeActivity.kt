@@ -1162,10 +1162,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 foreground = Ui.pressable(this@HomeActivity, Ui.RADIUS_L, focusColor = palette.onWall)
                 addView(Components.icon(this@HomeActivity, if (selected) c.filledIconRes else c.iconRes, if (selected) palette.homeAccent else palette.onWallSecondary), FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER))
                 if (c.id in withNew) addView(View(this@HomeActivity).apply {
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(0xFFF2F4F3.toInt())
-                    }
+                    background = IconBadges.newDot(context)
                     // On the icon's top corner.
                     translationX = dp(11).toFloat()
                     translationY = -dp(11).toFloat()

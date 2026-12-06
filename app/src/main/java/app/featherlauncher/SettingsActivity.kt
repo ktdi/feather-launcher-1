@@ -680,11 +680,7 @@ class SettingsActivity : Activity() {
                     setPadding(dp(Ui.SPACE_L), 0, dp(Ui.SPACE_L), 0)
                     wallColors.forEachIndexed { i, c ->
                         addView(View(this@SettingsActivity).apply {
-                            background = android.graphics.drawable.GradientDrawable().apply {
-                                shape = android.graphics.drawable.GradientDrawable.OVAL
-                                setColor(c)
-                                setStroke(dp(1), p.text.withAlpha(0x26))
-                            }
+                            background = Ui.oval(c, p.text.withAlpha(0x26), dp(1))
                             foreground = Ui.pressable(this@SettingsActivity, Ui.RADIUS_PILL)
                             isFocusable = true
                             contentDescription = "Wallpaper color ${i + 1}"

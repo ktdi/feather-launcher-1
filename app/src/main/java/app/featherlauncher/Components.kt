@@ -62,10 +62,7 @@ object Components {
         }
 
     fun swatch(ctx: Context, color: Int): View = View(ctx).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(color)
-        }
+        background = Ui.oval(color)
     }
 
     /** Rows grouped in one rounded block, like the menus. */

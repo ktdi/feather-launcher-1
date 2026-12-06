@@ -752,10 +752,7 @@ class WeatherWidget(context: Context, item: HomeItem) : CardWidget(context, item
                 addView(placeholder(64, 12, soft).apply { (layoutParams as LinearLayout.LayoutParams).topMargin = dp(10) })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             if (!narrow) addView(View(context).apply {
-                background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(0x26FFFFFF)
-                }
+                background = Ui.oval(0x26FFFFFF)
             }, LinearLayout.LayoutParams(dp(56), dp(56)))
         })
         if (narrow) return

@@ -21,6 +21,9 @@ import android.widget.ImageView
  * opened yet; and while a limit has it locked, gray with a lock at the bottom corner.
  */
 object IconBadges {
+    /** The dot on something new (an app not opened yet, a category with one): white, with a faint edge so it shows on white icons. */
+    fun newDot(context: android.content.Context) = Ui.oval(0xFFF2F4F3.toInt(), 0x26000000, Ui.dp(context, 1))
+
     private val gray = ColorMatrixColorFilter(ColorMatrix().apply { setSaturation(0f) })
 
     /** [sizeDp] is the icon's size, which the marks scale with; [count] is its notifications. */
@@ -49,12 +52,7 @@ object IconBadges {
     /** A white dot sitting on the icon's top corner, where the rounded shape leaves room. */
     private fun newDot(icon: ImageView, size: Int): Group {
         val dot = (size * 0.28f).toInt()
-        val circle = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(0xFFF2F4F3.toInt())
-            // A faint edge keeps it visible on white icons.
-            setStroke(Ui.dp(icon.context, 1), 0x26000000)
-        }
+        val circle = newDot(icon.context)
         return Group(listOf(circle), listOf { d, i ->
             d.setLayerSize(i, dot, dot)
             d.setLayerGravity(i, Gravity.TOP or Gravity.END)
@@ -121,10 +119,7 @@ object IconBadges {
     private fun lock(icon: ImageView, size: Int): Group {
         val ctx = icon.context
         val glyphDrawable = ctx.getDrawable(R.drawable.ic_lock)!!.mutate().apply { setTint(0xFF1B1C1F.toInt()) }
-        val circle = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(0xFFFFFFFF.toInt())
-        }
+        val circle = Ui.oval(0xFFFFFFFF.toInt())
         // The dot is 40% of the icon, the lock 60% of the dot.
         val dot = (size * 0.4f).toInt()
         val glyph = (dot * 0.6f).toInt()

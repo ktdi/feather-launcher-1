@@ -23,6 +23,13 @@ object Ui {
         v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(v, flags)
     }
 
+    /** A circle in [color], with an optional [stroke] ring [strokePx] wide. */
+    fun oval(color: Int, stroke: Int = 0, strokePx: Int = 0) = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(color)
+        if (strokePx > 0) setStroke(strokePx, stroke)
+    }
+
     /** Puts the keyboard away from [v]'s window. */
     fun hideKeyboard(v: View) {
         v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
