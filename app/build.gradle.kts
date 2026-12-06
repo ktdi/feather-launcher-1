@@ -38,7 +38,7 @@ android {
         minSdk = 30
         targetSdk = 37
         // Raise for every release; the updater compares it with the release's tag (v1.1).
-        val release = "1.8"
+        val release = "1.9"
         versionCode = testCode ?: commits
         versionName = testVersion ?: if (beta) "$release beta $commits" else release
         buildConfigField("String", "UPDATE_FEED", "\"$updateFeed\"")
