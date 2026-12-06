@@ -954,8 +954,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(Ui.SPACE_S) })
                 addView(TextView(this@HomeActivity).apply {
                     text = c?.name ?: "All"
-                    style(TextStyle.Label, fg)
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+                    style(TextStyle.Button, fg)
                 })
                 setOnClickListener {
                     chipCategory = c?.id

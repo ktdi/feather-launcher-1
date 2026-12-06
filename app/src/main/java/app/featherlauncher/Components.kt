@@ -16,10 +16,11 @@ import android.widget.TextView
 /** The shared pieces sheets and the settings page are built from, so they all look the same. */
 object Components {
     /** Heading over a group of controls, in line with the controls' outer edge. */
-    fun sectionLabel(ctx: Context, p: Palette, text: String) = TextView(ctx).apply {
+    /** A small label over part of a sheet; [first] when nothing's above it but the sheet's title. */
+    fun sectionLabel(ctx: Context, p: Palette, text: String, first: Boolean = false) = TextView(ctx).apply {
         this.text = text
         style(TextStyle.Section, p.textSecondary)
-        setPadding(dp(ctx, Ui.SPACE_XL), dp(ctx, Ui.SPACE_L + 4), dp(ctx, Ui.SPACE_XL), dp(ctx, Ui.SPACE_S))
+        setPadding(dp(ctx, Ui.SPACE_XL), if (first) 0 else dp(ctx, Ui.SPACE_L + 4), dp(ctx, Ui.SPACE_XL), dp(ctx, Ui.SPACE_M))
     }
 
     /** A row of pill buttons, one selected. */
@@ -32,8 +33,7 @@ object Components {
                 addView(TextView(ctx).apply {
                     text = label
                     gravity = Gravity.CENTER
-                    style(TextStyle.Label, if (i == selected) p.onAccent else p.text)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                    style(TextStyle.Button, if (i == selected) p.onAccent else p.text)
                     background = Ui.rounded(ctx, if (i == selected) p.accent else p.surfaceHigh, Ui.RADIUS_PILL)
                     foreground = Ui.pressable(ctx, Ui.RADIUS_PILL)
                     isFocusable = true
@@ -282,8 +282,7 @@ object Components {
     fun pillButton(ctx: Context, text: String, fill: Int, color: Int, onClick: () -> Unit) = TextView(ctx).apply {
         this.text = text
         gravity = Gravity.CENTER
-        style(TextStyle.Label, color)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+        style(TextStyle.Button, color)
         setPadding(dp(ctx, Ui.SPACE_L + 4), 0, dp(ctx, Ui.SPACE_L + 4), 0)
         background = Ui.rounded(ctx, fill, Ui.RADIUS_PILL)
         foreground = Ui.pressable(ctx, Ui.RADIUS_PILL)

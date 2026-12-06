@@ -716,8 +716,7 @@ object NotificationsSheet {
             } else {
                 addView(TextView(ctx).apply {
                     text = words
-                    style(TextStyle.Label, p.text)
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
+                    style(TextStyle.Button, p.text)
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                     gravity = Gravity.CENTER

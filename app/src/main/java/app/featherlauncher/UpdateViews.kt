@@ -65,8 +65,7 @@ object UpdateViews {
         history.forEachIndexed { i, version ->
             if (several) addView(TextView(a).apply {
                 text = "Version ${version.version}"
-                style(TextStyle.Label, p.text)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                style(TextStyle.Heading, p.text)
                 setPadding(0, a.dp(if (i == 0) 0 else Ui.SPACE_XL), 0, a.dp(Ui.SPACE_XS))
             })
             val lines = parse(version.text)
@@ -273,7 +272,7 @@ object UpdateViews {
             setPadding(0, 0, 0, a.dp(Ui.SPACE_L))
         }
         column.addView(header(a, p, "Feather Launcher updated", "You now have version ${release.version}"))
-        column.addView(sectionTitle(a, p, "What's new"))
+        column.addView(Components.sectionLabel(a, p, "What's new", first = true))
         val notes = scrollingNotes(a, p, release.history, a.resources.displayMetrics.heightPixels * 50 / 100)
         column.addView(notes)
         val close = Components.pillButton(a, "Close", p.accent, p.onAccent) { overlays.dismiss() }.apply {
@@ -282,12 +281,6 @@ object UpdateViews {
         column.addView(close, buttonParams(a))
         overlays.showSheet(null, column, scrollable = notes)
         column.post { close.requestFocus() }
-    }
-
-    fun sectionTitle(a: Activity, p: Palette, text: String) = TextView(a).apply {
-        this.text = text
-        style(TextStyle.Section, p.textSecondary)
-        setPadding(a.dp(Ui.SPACE_XL), 0, a.dp(Ui.SPACE_XL), a.dp(Ui.SPACE_M))
     }
 
     fun buttonParams(a: Activity) = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, a.dp(52)).apply {

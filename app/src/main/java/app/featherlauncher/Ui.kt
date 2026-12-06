@@ -133,10 +133,14 @@ object Ui {
 
 enum class TextStyle(val sp: Float, val bold: Boolean, val caps: Boolean = false, val spacing: Float = 0f) {
     Title(20f, true),
+    /** A heading over part of a page. */
+    Heading(17f, true),
     Body(16f, false),
     Label(15f, true),
     Secondary(14f, false),
     Caption(12f, true),
+    /** The words on a button. */
+    Button(14f, true),
     Section(14f, true),
 }
 

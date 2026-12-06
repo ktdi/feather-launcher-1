@@ -525,8 +525,7 @@ class SettingsActivity : Activity() {
     internal fun heading(p: Palette, text: String) = TextView(this).apply {
         this.text = text
         tag = HEADING
-        style(TextStyle.Title, p.text)
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 17f)
+        style(TextStyle.Heading, p.text)
         setPadding(dp(Ui.SPACE_XL), dp(Ui.SPACE_XL), dp(Ui.SPACE_XL), 0)
     }
 
@@ -962,7 +961,7 @@ class SettingsActivity : Activity() {
 
         val size = if (release.size > 0) " · " + UpdateViews.size(release.size) else ""
         column.addView(UpdateViews.header(this, p, "Feather Launcher ${release.version}", "Update available$size"))
-        column.addView(UpdateViews.sectionTitle(this, p,
+        column.addView(Components.sectionLabel(this, p, first = true, text =
             if (release.history.size > 1) "What's new since ${updates.currentVersion}" else "What's new"))
         val notes = UpdateViews.scrollingNotes(this, p, release.history, resources.displayMetrics.heightPixels * 40 / 100)
         column.addView(notes)

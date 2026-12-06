@@ -483,8 +483,7 @@ class OnboardingActivity : Activity() {
             val text = body?.let {
                 TextView(context).apply {
                     this.text = it
-                    style(TextStyle.Body, brand.inkSecondary)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    style(TextStyle.Heading, brand.inkSecondary)
                     gravity = Gravity.CENTER
                     setLineSpacing(0f, 1.25f)
                     // short lines read better than ones running the width of a wide screen
