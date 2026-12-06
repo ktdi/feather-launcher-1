@@ -756,51 +756,13 @@ class HomeScreen(
     }
 
     /** A sheet with the name in a field; saving an empty name goes back to the app's own. */
-    private fun rename(item: HomeItem, defaultName: String) {
-        val p = palette()
-        val field = android.widget.EditText(activity).apply {
-            setText(item.label ?: defaultName)
-            selectAll()
-            setSingleLine()
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            style(TextStyle.Body, p.text)
-            setHintTextColor(p.textTertiary)
-            hint = defaultName
-            Ui.cursor(this, p.text)
-            background = Ui.rounded(activity, p.surfaceHigh, Ui.RADIUS_M)
-            setPadding(dp(Ui.SPACE_L), 0, dp(Ui.SPACE_L), 0)
-        }
-        fun save() {
-            val name = field.text.toString().trim()
+    private fun rename(item: HomeItem, defaultName: String) =
+        overlays.showInput("Rename", item.label ?: defaultName, defaultName, allowEmpty = true,
+            other = ("Use app's name" to defaultName).takeIf { item.type == HomeItem.Type.APP }) { name ->
             item.label = name.takeIf { it.isNotEmpty() && it != defaultName }
             workspace.save()
             bindAll()
-            overlays.dismiss()
         }
-        field.setOnEditorActionListener { _, _, _ -> save(); true }
-        val column = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_XL), dp(Ui.SPACE_L))
-            addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
-            addView(LinearLayout(activity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.END
-                if (item.type == HomeItem.Type.APP) {
-                    addView(pillButton("Use app's name", p.surfaceHigh, p.text) {
-                        field.setText(defaultName)
-                        save()
-                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)).apply { marginEnd = dp(Ui.SPACE_S) })
-                }
-                addView(pillButton("Save", p.accent, p.onAccent) { save() },
-                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(Ui.SPACE_M)
-            })
-        }
-        overlays.showSheet("Rename", column)
-        field.requestFocus()
-        field.post { Ui.showKeyboard(field) }
-    }
 
     // region Folders
 
@@ -995,18 +957,6 @@ class HomeScreen(
     }
 
     // endregion
-
-    private fun pillButton(text: String, fill: Int, color: Int, onClick: () -> Unit) = TextView(activity).apply {
-        this.text = text
-        gravity = Gravity.CENTER
-        style(TextStyle.Label, color)
-        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
-        setPadding(dp(Ui.SPACE_L + 4), 0, dp(Ui.SPACE_L + 4), 0)
-        background = Ui.rounded(activity, fill, Ui.RADIUS_PILL)
-        foreground = Ui.pressable(activity, Ui.RADIUS_PILL)
-        isFocusable = true
-        setOnClickListener { onClick() }
-    }
 
     private fun clockName(item: HomeItem) = FeatherKind.of(item).label
 

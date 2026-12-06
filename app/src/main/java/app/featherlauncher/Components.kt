@@ -518,13 +518,6 @@ object Components {
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
-    fun dot(ctx: Context, color: Int): View = View(ctx).apply {
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(color)
-        }
-    }
-
     /** The outline of an icon shape, as a plain filled glyph (no app icon inside). */
     fun shapeGlyph(ctx: Context, shape: IconShape, color: Int): View = object : View(ctx) {
         private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { this.color = color }

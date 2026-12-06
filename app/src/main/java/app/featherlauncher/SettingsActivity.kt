@@ -568,12 +568,12 @@ class SettingsActivity : Activity() {
                 }
             },
             Components.row(this, p, 0, "Background color", colorName(prefs.homeColor), chevron = true, inset = Ui.SPACE_L,
-                trailing = Components.dot(this, homeTone), subtitle = "Dock, widgets and app list") {
+                trailing = Components.swatch(this, homeTone), subtitle = "Dock, widgets and app list") {
                 colorSheet("Background color", prefs.homeColor,
                     Palette.from(this, prefs.colorStyle, prefs.themeMode, prefs.accentColor, homeColor = 0).piece or OPAQUE) { prefs.homeColor = it }
             },
             Components.row(this, p, 0, "Accent color", colorName(prefs.accentColor), chevron = true, inset = Ui.SPACE_L,
-                trailing = Components.dot(this, userAccent), subtitle = "Clock, buttons and selected tabs") {
+                trailing = Components.swatch(this, userAccent), subtitle = "Clock, buttons and selected tabs") {
                 colorSheet("Accent color", prefs.accentColor,
                     Palette.from(this, prefs.colorStyle, prefs.themeMode, 0).homeAccent) { prefs.accentColor = it }
             },
@@ -871,7 +871,7 @@ class SettingsActivity : Activity() {
                         Updates.get(this).lastChecked > 0 -> "Up to date"
                         else -> null
                     },
-                    chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "updates"), trailing = release?.let { Components.dot(this, p.accent) }) { updatesSheet() }
+                    chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.MAIN, "updates"), trailing = release?.let { Components.swatch(this, p.accent) }) { updatesSheet() }
             },
             Components.row(this, p, SettingsIndex.iconOf(Page.PERMISSIONS), "Permissions", subtitle = Setup.summary(this),
                 chevron = true, inset = Ui.SPACE_L, iconColor = SettingsIndex.colorOf(p, Page.PERMISSIONS)) { open(Page.PERMISSIONS) },

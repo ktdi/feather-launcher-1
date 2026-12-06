@@ -358,7 +358,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                     marginStart = dp(Ui.SPACE_M)
                 }
             })
-            if (item.badge) addView(Components.dot(ctx, p.accent), LinearLayout.LayoutParams(dp(8), dp(8)).apply {
+            if (item.badge) addView(Components.swatch(ctx, p.accent), LinearLayout.LayoutParams(dp(8), dp(8)).apply {
                 marginStart = dp(Ui.SPACE_S)
                 marginEnd = dp(Ui.SPACE_XS)
             })
@@ -436,14 +436,17 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         show(card, scrimAlpha = 0x80)
     }
 
-    /** A sheet with one text field and a Save button (or [action]), for naming things or searching. */
     /** Like [showInput], but saving an empty field is allowed (it clears the value). */
-    /** With [saveOnClose], what's typed is kept however the sheet closes, not only with the button. */
     fun showInputAllowingEmpty(title: String, value: String, hint: String, saveOnClose: Boolean = false, onSave: (String) -> Unit) =
         showInput(title, value, hint, allowEmpty = true, saveOnClose = saveOnClose, onSave = onSave)
 
+    /**
+     * A sheet with one text field and a Save button (or [action]), for naming things or searching.
+     * With [saveOnClose], what's typed is kept however the sheet closes, not only with the button.
+     * [other] is a second button, before Save, that saves its text instead (an app's own name).
+     */
     fun showInput(title: String, value: String, hint: String, allowEmpty: Boolean = false, action: String = "Save",
-                  saveOnClose: Boolean = false, onSave: (String) -> Unit) {
+                  saveOnClose: Boolean = false, other: Pair<String, String>? = null, onSave: (String) -> Unit) {
         val p = palette()
         val ctx = root.context
         val field = android.widget.EditText(ctx).apply {
@@ -473,6 +476,12 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)))
             addView(LinearLayout(ctx).apply {
                 gravity = Gravity.END
+                other?.let { (label, text) ->
+                    addView(Components.pillButton(ctx, label, p.surfaceHigh, p.text) {
+                        field.setText(text)
+                        save()
+                    }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)).apply { marginEnd = dp(Ui.SPACE_S) })
+                }
                 addView(Components.pillButton(ctx, action, p.accent, p.onAccent) { save() },
                     LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(42)))
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
