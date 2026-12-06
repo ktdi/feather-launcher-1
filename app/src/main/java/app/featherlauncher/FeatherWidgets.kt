@@ -217,7 +217,7 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
 
     /** A soft rounded shape where text will be, while it loads. */
     protected fun placeholder(w: Int, h: Int, color: Int) = View(context).apply {
-        background = Ui.rounded(context, (color and 0xFFFFFF) or 0x26000000, h / 2)
+        background = Ui.rounded(context, color.withAlpha(0x26), h / 2)
         layoutParams = LinearLayout.LayoutParams(dp(w), dp(h))
     }
 
@@ -530,7 +530,7 @@ class CalendarWidget(context: Context, item: HomeItem) : CardWidget(context, ite
                 })
             }, LinearLayout.LayoutParams(dp(76), LinearLayout.LayoutParams.WRAP_CONTENT))
             // A thin line between the date and the events.
-            addView(View(context).apply { setBackgroundColor((WidgetStyle.onCard() and 0xFFFFFF) or 0x1F000000) },
+            addView(View(context).apply { setBackgroundColor(WidgetStyle.onCard().withAlpha(0x1F)) },
                 LinearLayout.LayoutParams(dp(1), LinearLayout.LayoutParams.MATCH_PARENT).apply {
                     marginStart = dp(10); marginEnd = dp(14); topMargin = dp(6); bottomMargin = dp(6)
                 })

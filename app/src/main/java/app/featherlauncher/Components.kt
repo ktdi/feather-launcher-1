@@ -587,8 +587,8 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
             else -> p.surface
         }
         val textColor = if (dark) 0xFFFFFFFF.toInt() else if (kind == Kind.THEME_LIGHT || kind == Kind.THEME_PHONE) 0xFF1B1C1F.toInt() else p.text
-        val ink = (textColor and 0xFFFFFF) or 0x47000000
-        val strong = (textColor and 0xFFFFFF) or 0xD9000000.toInt()
+        val ink = textColor.withAlpha(0x47)
+        val strong = textColor.withAlpha(0xD9)
 
         r.set(x0, 0f, x0 + w, h)
         paint.style = android.graphics.Paint.Style.FILL
@@ -628,7 +628,7 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
                 // the light page with its right half dark.
                 fun page(darkPage: Boolean) {
                     val text = if (darkPage) 0xFFFFFFFF.toInt() else 0xFF1B1C1F.toInt()
-                    val lines = (text and 0xFFFFFF) or 0x47000000
+                    val lines = text.withAlpha(0x47)
                     val group = if (darkPage) 0xFF3A3B3F.toInt() else 0xFFE4E2DF.toInt()
                     paint.color = if (darkPage) DARK else LIGHT
                     r.set(x0, 0f, x0 + w, h)
@@ -664,7 +664,7 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
                 // The categories as round tabs in a bar along the bottom, the open one filled.
                 val barH = icon * 0.95f
                 val barTop = h - margin - barH
-                bar(left - margin * 0.35f, barTop, inner + margin * 0.7f, barH, (textColor and 0xFFFFFF) or 0x1A000000)
+                bar(left - margin * 0.35f, barTop, inner + margin * 0.7f, barH, textColor.withAlpha(0x1A))
                 val dot = barH * 0.22f
                 val firstX = left - margin * 0.35f + barH / 2
                 val step = (inner + margin * 0.7f - barH) / 3
@@ -706,7 +706,7 @@ class OptionPicture(context: Context, private val kind: Kind, private val p: Pal
         // The phone's edge.
         paint.style = android.graphics.Paint.Style.STROKE
         paint.strokeWidth = resources.displayMetrics.density
-        paint.color = (p.text and 0xFFFFFF) or 0x2E000000
+        paint.color = p.text.withAlpha(0x2E)
         val half = paint.strokeWidth / 2
         r.set(x0 + half, half, x0 + w - half, h - half)
         canvas.drawRoundRect(r, corner, corner, paint)

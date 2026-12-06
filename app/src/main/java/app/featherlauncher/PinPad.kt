@@ -147,10 +147,8 @@ class PinPad private constructor(
     /** Shakes the dots in red with [why] underneath, then clears them for another try. */
     private fun reject(why: String) {
         rejecting = true
-        dots.performHapticFeedback(HapticFeedbackConstants.REJECT)
         render(error = why)
-        val d = dp(10).toFloat()
-        ObjectAnimator.ofFloat(dots, View.TRANSLATION_X, 0f, -d, d, -d, d, -d / 2, d / 2, 0f).setDuration(400).start()
+        dots.shake()
         dots.postDelayed({
             rejecting = false
             entered = ""

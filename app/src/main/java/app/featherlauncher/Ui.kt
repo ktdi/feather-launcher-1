@@ -56,7 +56,7 @@ object Ui {
             setSize(dp(ctx, 2), 0)
             cornerRadius = dp(ctx, 1).toFloat()
         }
-        field.highlightColor = (color and 0xFFFFFF) or 0x40000000
+        field.highlightColor = color.withAlpha(0x40)
         field.textSelectHandle?.mutate()?.let { it.setTint(color); field.setTextSelectHandle(it) }
         field.textSelectHandleLeft?.mutate()?.let { it.setTint(color); field.setTextSelectHandleLeft(it) }
         field.textSelectHandleRight?.mutate()?.let { it.setTint(color); field.setTextSelectHandleRight(it) }
@@ -77,7 +77,7 @@ object Ui {
     fun focusRing(context: Context, radiusDp: Int, color: Int = FOCUS_NEUTRAL): Drawable =
         android.graphics.drawable.StateListDrawable().apply {
             addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
-                setStroke(dp(context, 2), (color and 0xFFFFFF) or 0xD9000000.toInt())
+                setStroke(dp(context, 2), color.withAlpha(0xD9))
                 cornerRadius = dp(context, radiusDp).toFloat()
             })
             addState(intArrayOf(), android.graphics.drawable.ColorDrawable(0))
@@ -146,6 +146,25 @@ fun TextView.style(style: TextStyle, color: Int) {
 
 fun View.dp(value: Number) = Ui.dp(context, value)
 fun Context.dp(value: Number) = Ui.dp(this, value)
+
+/** This color, see-through: [alpha] 0 (clear) to 255 (solid). */
+fun Int.withAlpha(alpha: Int) = (this and 0xFFFFFF) or (alpha.coerceIn(0, 255) shl 24)
+
+/** This color, see-through: [alpha] 0 (clear) to 1 (solid). */
+fun Int.withAlpha(alpha: Float) = withAlpha(Math.round(alpha * 255))
+
+/** Between colors [a] and [b], [t] of the way (0 is [a], 1 is [b]), solid. */
+fun mix(a: Int, b: Int, t: Float): Int {
+    fun ch(shift: Int) = Math.round(((a shr shift) and 0xFF) + (((b shr shift) and 0xFF) - ((a shr shift) and 0xFF)) * t).coerceIn(0, 255)
+    return android.graphics.Color.rgb(ch(16), ch(8), ch(0))
+}
+
+/** No: [view] shakes side to side with a reject buzz (the last page can't be hidden, a wrong PIN). */
+fun View.shake() {
+    performHapticFeedback(android.view.HapticFeedbackConstants.REJECT)
+    val d = dp(10).toFloat()
+    android.animation.ObjectAnimator.ofFloat(this, View.TRANSLATION_X, 0f, -d, d, -d * 0.6f, d * 0.6f, 0f).setDuration(320).start()
+}
 
 /** A short message at the bottom of the screen ([long]: kept up longer). */
 fun Context.toast(text: CharSequence, long: Boolean = false) =

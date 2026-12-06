@@ -685,7 +685,7 @@ class SettingsActivity : Activity() {
                             background = android.graphics.drawable.GradientDrawable().apply {
                                 shape = android.graphics.drawable.GradientDrawable.OVAL
                                 setColor(c)
-                                setStroke(dp(1), (p.text and 0xFFFFFF) or 0x26000000)
+                                setStroke(dp(1), p.text.withAlpha(0x26))
                             }
                             foreground = Ui.pressable(this@SettingsActivity, Ui.RADIUS_PILL)
                             isFocusable = true

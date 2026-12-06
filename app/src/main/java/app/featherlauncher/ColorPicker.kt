@@ -141,7 +141,7 @@ class Slider(context: Context, private val p: Palette, initial: Int, private val
         val cy = height / 2f
         val track = Ui.dp(context, 4).toFloat()
         val x = r + (width - 2 * r) * value / max
-        paint.color = (p.text and 0xFFFFFF) or 0x26000000
+        paint.color = p.text.withAlpha(0x26)
         canvas.drawRoundRect(r, cy - track / 2, width - r, cy + track / 2, track / 2, track / 2, paint)
         paint.color = p.accent
         canvas.drawRoundRect(r, cy - track / 2, x, cy + track / 2, track / 2, track / 2, paint)

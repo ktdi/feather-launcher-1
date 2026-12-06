@@ -192,8 +192,7 @@ class PagesScreen(
     private fun toggle(tile: Tile) {
         if (!tile.hidden && grid.tiles.count { !it.hidden } == 1) {
             // At least one page stays on the home screen.
-            tile.performHapticFeedback(HapticFeedbackConstants.REJECT)
-            ObjectAnimator.ofFloat(tile, View.TRANSLATION_X, 0f, px(10f), -px(10f), px(6f), -px(6f), 0f).setDuration(320).start()
+            tile.shake()
             return
         }
         tile.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
@@ -256,7 +255,7 @@ class PagesScreen(
             picture.addView(Mirror(cells), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }
         val picture = FrameLayout(activity).apply {
-            background = Ui.rounded(activity, (p.onWall and 0xFFFFFF) or 0x14000000, Ui.RADIUS_M)
+            background = Ui.rounded(activity, p.onWall.withAlpha(0x14), Ui.RADIUS_M)
             clipToOutline = true
             addOnLayoutChangeListener(scalePage)
         }

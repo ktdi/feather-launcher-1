@@ -959,7 +959,7 @@ class WallpaperActivity : Activity() {
             })
             if (stops.distinct().size > 1) canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), Paint().apply {
                 shader = android.graphics.RadialGradient(w * 0.8f, h * 0.15f, h * 0.55f,
-                    (stops.last() and 0xFFFFFF) or 0x66000000, stops.last() and 0xFFFFFF, Shader.TileMode.CLAMP)
+                    stops.last().withAlpha(0x66), stops.last() and 0xFFFFFF, Shader.TileMode.CLAMP)
             })
         }
 

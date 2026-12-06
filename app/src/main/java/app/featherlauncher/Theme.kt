@@ -129,7 +129,7 @@ class Palette(
     val searchScrim = drawer
     /** Text on the home screen's colors: near white (or near black) with a touch of the hue. */
     val onWall = if (lightWall) hsl(wallHue, 0.20f, 0.12f) else hsl(wallHue, 0.15f, 0.92f)
-    val onWallSecondary = (onWall and 0xFFFFFF) or 0xA6000000.toInt()
+    val onWallSecondary = onWall.withAlpha(0xA6)
     val stroke = 0
 
     /* Feather's widgets: the same piece, its text, and the accent for what matters most. */

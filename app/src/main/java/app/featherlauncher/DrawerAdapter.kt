@@ -145,7 +145,7 @@ class DrawerAdapter(
             is Row.Result -> result(row.found, p)
             Row.Divider -> View(context).apply {
                 // The text's color, faint, so it shows on light and dark wallpapers alike.
-                setBackgroundColor((p.onWall and 0xFFFFFF) or 0x33000000)
+                setBackgroundColor(p.onWall.withAlpha(0x33))
                 layoutParams = android.widget.AbsListView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(1))
             }.let { line ->
                 // Inset to line up with the section titles and rows.
@@ -308,7 +308,7 @@ class DrawerAdapter(
                 text = contact.name.firstOrNull { it.isLetterOrDigit() }?.uppercase() ?: "#"
                 gravity = Gravity.CENTER
                 style(TextStyle.Title, p.onWall)
-                background = Ui.rounded(context, (p.onWall and 0xFFFFFF) or 0x1F000000, Ui.RADIUS_PILL)
+                background = Ui.rounded(context, p.onWall.withAlpha(0x1F), Ui.RADIUS_PILL)
             }
         }
         return LinearLayout(context).apply {
