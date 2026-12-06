@@ -25,9 +25,9 @@ class PickUp(private val root: View) {
 
     /**
      * Lifts [view] (what's seen of it, [shown]) and opens [openMenu] if it's held still or let go.
-     * [menuShowsIt]: the menu shows it lifted ([Overlays.showMenu]'s lifted).
+     * The menu shows it lifted above its dim ([Overlays.showMenu]'s lifted).
      */
-    fun hold(view: View, shown: View = lifted(view), menuShowsIt: Boolean = true, openMenu: () -> Unit) {
+    fun hold(view: View, shown: View = lifted(view), openMenu: () -> Unit) {
         cancel()
         lift(shown, true)
         held = shown
@@ -35,9 +35,8 @@ class PickUp(private val root: View) {
             menu = null
             held = null
             openMenu()
-            // A menu shows a lifted copy above its dim, and the thing itself goes back down beneath
-            // it, unseen. Anything else (a widget's resizing) settles back down.
-            putDown(shown, animate = !menuShowsIt)
+            // The menu shows a lifted copy above its dim; the thing itself goes back down beneath it, unseen.
+            putDown(shown, animate = false)
         }
         menu = run
         root.postDelayed(run, MENU_AFTER_MS)
@@ -66,11 +65,11 @@ class PickUp(private val root: View) {
         /** How far a lifted widget's edges move out (dp), the same as an icon's, about. */
         private const val WIDGET_LIFT_DP = 8
 
-        /** What's seen of [view] when it's lifted: an icon's picture, without its name. */
+        /** What's seen of [view] when it's lifted: an app's or folder's icon without its name; a widget or tab whole. */
         fun lifted(view: View): View = when (view) {
             is AppIconView -> view.iconView
-            // An app in the app list: its icon, above its name.
-            is ViewGroup -> (0 until view.childCount).map(view::getChildAt).firstOrNull { it is ImageView } ?: view
+            // An app in the app list: its icon, beside or above its name.
+            is ViewGroup -> (0 until view.childCount).map(view::getChildAt).firstOrNull { it is AppIcon } ?: view
             else -> view
         }
 
@@ -99,11 +98,41 @@ class PickUp(private val root: View) {
             view.scaleY = 1f
         }
 
-        /** [view] as a picture, as drawn at its own size. */
+        /** Room (px) left around a picture for what hangs off the thing's edge, like a notification badge. */
+        fun margin(context: android.content.Context) = Ui.dp(context, 8)
+
+        /**
+         * [view] as a picture, at its own size with [margin] around it, as it's seen: without the
+         * keypad highlight, and a widget cut to its rounded corners (drawn off screen, it isn't).
+         */
         fun picture(view: View): Bitmap {
-            val bitmap = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            view.draw(Canvas(bitmap))
+            val m = margin(view.context)
+            val bitmap = Bitmap.createBitmap(view.width.coerceAtLeast(1) + 2 * m, view.height.coerceAtLeast(1) + 2 * m, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap).apply { translate(m.toFloat(), m.toFloat()) }
+            // A Feather widget's background is its card; others' is just the keypad highlight.
+            if (view is CardWidget || view is ClockWidget || view is AnalogClockWidget) {
+                view.draw(canvas)
+                return bitmap
+            }
+            val background = view.background
+            // Putting a background back resets the padding to the background's own; the view's stays.
+            val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
+            view.background = null
+            if (view is WidgetView && view.corner > 0) {
+                canvas.clipPath(android.graphics.Path().apply {
+                    addRoundRect(android.graphics.RectF(view.cornerBox), view.corner, view.corner, android.graphics.Path.Direction.CW)
+                })
+            }
+            view.draw(canvas)
+            view.background = background
+            view.setPadding(padding[0], padding[1], padding[2], padding[3])
             return bitmap
+        }
+
+        /** What's seen of [view] floating over [root], over where it is ([at], root coordinates, its own size), at [scale]. */
+        fun floating(root: ViewGroup, view: View, at: Rect, scale: Float): ImageView {
+            val m = margin(view.context)
+            return floating(root, picture(view), Rect(at).apply { inset(-m, -m) }, scale)
         }
 
         /**

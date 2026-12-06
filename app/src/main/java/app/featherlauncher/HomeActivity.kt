@@ -526,7 +526,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 // Only a finger's hold can turn into a drag; held with the keypad, the next touch would pick it up.
                 if (view.isInTouchMode) {
                     appDrag.arm(entry, view)
-                    pickUp.hold(view) { appMenu(entry, view, lifted = true) }
+                    pickUp.hold(view) { appMenu(entry, view) }
                 } else appMenu(entry, view)
             },
         )
@@ -1181,7 +1181,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                     it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     if (it.isInTouchMode) {
                         tabDrag.arm(c.id, it)
-                        pickUp.hold(it, shown = it) { categoryMenu(c, it, lifted = true) }
+                        pickUp.hold(it, shown = it) { categoryMenu(c, it) }
                     } else categoryMenu(c, it)
                     true
                 }
@@ -1576,7 +1576,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         MenuItem("Settings", R.drawable.ic_settings, badge = Updates.get(this).available != null) { startActivity(Intent(this, SettingsActivity::class.java)) },
     ), rectOf(anchor))
 
-    private fun categoryMenu(c: Categories.Item, tab: View, lifted: Boolean = false) {
+    private fun categoryMenu(c: Categories.Item, tab: View) {
         val items = listOfNotNull(
             MenuItem("Add category", R.drawable.ic_add) { newCategory(null) },
             // Moving with the arrow keys, for a menu opened from the keypad: a finger drags the tab.
@@ -1590,7 +1590,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             },
         )
         val remove = MenuItem("Remove", R.drawable.ic_delete, danger = true) { confirmRemoveCategory(c) }
-        overlays.showMenu(c.name, listOf(items, listOf(remove)), rectOf(tab), iconRes = c.iconRes, lifted = tab.takeIf { lifted })
+        overlays.showMenu(c.name, listOf(items, listOf(remove)), rectOf(tab), iconRes = c.iconRes, lifted = tab)
     }
 
     /** Removing a category can't be undone, so it's asked first, as deleting a page is. */
@@ -2233,7 +2233,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         MenuItem("Settings", R.drawable.ic_settings, badge = Updates.get(this).available != null) { startActivity(Intent(this, SettingsActivity::class.java)) },
     )
 
-    private fun appMenu(entry: AppEntry, row: View, lifted: Boolean = false) {
+    private fun appMenu(entry: AppEntry, row: View) {
         val hidden = entry.key in prefs.hidden
         overlays.showMenu(
             entry.label,
@@ -2265,8 +2265,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
             ),
             rectOf(row),
             repo.icon(entry),
-            // Held up with a finger, its icon stays lifted above the menu's dim.
-            lifted = if (lifted) PickUp.lifted(row) else null,
+            // Its icon stays lifted above the menu's dim.
+            lifted = PickUp.lifted(row),
         ) { showAppInfo(entry) }
     }
 

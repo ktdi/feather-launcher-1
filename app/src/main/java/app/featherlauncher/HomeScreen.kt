@@ -256,6 +256,8 @@ class HomeScreen(
     /** Puts every item's view in its cell, creating views as needed and reusing the rest. */
     fun bindAll() {
         if (lent) return
+        // Its background may have been turned on or off in Settings.
+        styleDock()
         while (pages.pageCount < workspace.pageCount) pages.addView(newPage())
         while (pages.pageCount > workspace.pageCount) pages.removeViewAt(pages.pageCount - 1)
         dots.count = workspace.pageCount
@@ -516,7 +518,7 @@ class HomeScreen(
         sizeDock()
         // Like Smart Launcher: on the wallpaper the dock is the app list's deep tone; the lighter
         // tone is for bars that sit on that deep background (the app list's tab bar).
-        dock.background = Ui.rounded(activity, p.dock, Workspace.dockRadius(prefs.showLabels), p.hairline)
+        styleDock()
         // Feather's widgets take the wallpaper's colors too, so they're made again in the new ones.
         WidgetStyle.palette = palette
         WidgetStyle.context = activity.applicationContext
@@ -524,6 +526,11 @@ class HomeScreen(
             views.remove(id)?.let { (it.parent as? ViewGroup)?.removeView(it) }
         }
         bindAll()
+    }
+
+    /** A card behind the dock's apps when it's turned on in Settings; otherwise they sit on the wallpaper. */
+    private fun styleDock() {
+        dock.background = if (prefs.dockBackground) Ui.rounded(activity, palette().dock, Workspace.dockRadius(prefs.showLabels), palette().hairline) else null
     }
 
     /** Size of one page cell in dp, for sizing new widgets. */
@@ -677,22 +684,21 @@ class HomeScreen(
         // Held with the keypad: its menu, where Move and Resize work with the arrows.
         if (!view.isInTouchMode) return showItemMenu(item, view)
         drag.arm(DragSource(item, null, view))
-        // It lifts. Held still a moment longer, or let go, an app or folder opens its menu and a
-        // widget its resizing (with its actions next to the frame); moved first, it's dragged.
-        pickUp.hold(view, menuShowsIt = !item.isWidget) { if (item.isWidget) startResize(item) else showItemMenu(item, view, lifted = true) }
+        // It lifts. Held still a moment longer, or let go, its menu opens; moved first, it's dragged.
+        pickUp.hold(view) { showItemMenu(item, view) }
     }
 
     /** The one hold on the home screen: lifted, then its menu or a drag ([PickUp]). */
     private val pickUp = PickUp(root)
 
     /**
-     * Opens the item's menu (also used by the keypad Menu key). Move, which moves it with the
-     * arrow keys, is only there when it's opened from the keypad: a finger drags instead.
+     * Opens the item's menu, with the item lifted above its dim, however it was opened (held,
+     * or the keypad's OK or Menu key). Move, which moves it with the arrow keys, is only there
+     * when it's opened from the keypad: a finger drags instead.
      */
-    fun showItemMenu(item: HomeItem, view: View, lifted: Boolean = false) {
+    fun showItemMenu(item: HomeItem, view: View) {
         val anchor = rectInRoot(view)
-        // Held up with a finger, it stays lifted above the menu's dim.
-        val held = if (lifted) PickUp.lifted(view) else null
+        val held = PickUp.lifted(view)
         val move = MenuItem("Move", R.drawable.ic_move) { startKeyMove(item) }.takeIf { !view.isInTouchMode }
         when (item.type) {
             HomeItem.Type.APP -> {
@@ -721,7 +727,7 @@ class HomeScreen(
                 move,
                 MenuItem("Resize", R.drawable.ic_height) { startResize(item) },
                 MenuItem("Remove", R.drawable.ic_close, danger = true) { remove(item) },
-            ), anchor)
+            ), anchor, lifted = held)
             HomeItem.Type.WIDGET -> {
                 val info = widgets.info(item.ref.toInt())
                 val label = info?.loadLabel(activity.packageManager) ?: "Widget"
@@ -730,7 +736,7 @@ class HomeScreen(
                 items += MenuItem("Remove", R.drawable.ic_close, danger = true) { remove(item) }
                 overlays.showMenu(label, items, anchor, info?.provider?.packageName?.let { pkg ->
                     repo.apps.firstOrNull { it.packageName == pkg }?.let(repo::icon)
-                })
+                }, lifted = held)
             }
         }
     }
@@ -1314,7 +1320,7 @@ class HomeScreen(
             active = true
             // A widget's picture is taken from the widget list before it closes, and where an
             // app in a folder is before the folder closes: once it's closing, it's gone or moving.
-            val listShot = if (src.kind != null || src.other != null) snapshot(src.view) to rectInRoot(src.view) else null
+            val listShot = if (src.kind != null || src.other != null) PickUp.picture(src.view) to rectInRoot(src.view).apply { inset(-PickUp.margin(activity), -PickUp.margin(activity)) } else null
             val inFolder = src.from ?: src.folder?.let { rectInRoot(src.view) }
             overlays.dismiss()
             finishResize()
@@ -1324,8 +1330,9 @@ class HomeScreen(
             val origin: Rect
             if (src.item != null) {
                 val shot = (src.view as? AppIconView)?.iconView ?: src.view
-                bitmap = snapshot(shot)
-                origin = rectInRoot(shot)
+                bitmap = PickUp.picture(shot)
+                // With the room around it for its badge.
+                origin = rectInRoot(shot).apply { inset(-PickUp.margin(activity), -PickUp.margin(activity)) }
                 src.view.visibility = View.INVISIBLE
             } else if (listShot != null) {
                 bitmap = listShot.first
@@ -1344,7 +1351,10 @@ class HomeScreen(
             val fromPress = src.item != null || src.folder != null || src.kind != null || src.other != null
             grabX = (if (fromPress) downX else ev.x) - origin.left
             grabY = (if (fromPress) downY else ev.y) - origin.top
-            val scale = PickUp.scale(activity, origin.width(), origin.height())
+            // As big as it's lifted for its menu: by its own size, without the room around it.
+            val pictured = src.item != null || listShot != null
+            val room = if (pictured) 2 * PickUp.margin(activity) else 0
+            val scale = PickUp.scale(activity, origin.width() - room, origin.height() - room)
             // Lifted from the first frame, as it was held (and as its menu showed it, if that opened).
             dragView = PickUp.floating(root, bitmap, origin, scale).apply {
                 x = ev.x - grabX
@@ -1905,6 +1915,8 @@ class HomeScreen(
             // Lands exactly over the icon it becomes, at its size, so nothing jumps when it's swapped in.
             if (bare) rect.set(rect.left + targetView.paddingLeft, rect.top + targetView.paddingTop,
                 rect.right - targetView.paddingRight, rect.bottom - targetView.paddingBottom)
+            // Its picture has room around it, for its badge.
+            else rect.inset(-PickUp.margin(activity), -PickUp.margin(activity))
             val w = view.width.takeIf { it > 0 } ?: view.layoutParams.width
             val h = view.height.takeIf { it > 0 } ?: view.layoutParams.height
             view.animate().x(rect.exactCenterX() - w / 2f).y(rect.exactCenterY() - h / 2f)
@@ -1928,6 +1940,7 @@ class HomeScreen(
         /** Put back where it was: the dock as it was too, with any room it opened closed and the app's place back. */
         private fun closeDock() {
             stopDockWait()
+            if (target?.first == Workspace.DOCK) setTarget(null)
             if (!dockArranged) return
             dockGap = null
             arrangeDock(null, null)
@@ -1996,6 +2009,9 @@ class HomeScreen(
         /** Away from the dock: the others close up, over the dragged app's place too if it came from there. */
         private fun leaveDock() {
             stopDockWait()
+            // Its landing spot goes with the room: kept, it'd be drawn where the closed-up dock
+            // no longer has a place, and the app could still be dropped there.
+            if (target?.first == Workspace.DOCK) setTarget(null)
             if (dockGap == null && (dockArranged || source?.item?.inDock != true)) return
             dockGap = null
             dockArranged = true
@@ -2053,12 +2069,8 @@ class HomeScreen(
         val maxRows = if (item.type == HomeItem.Type.WIDGET) Workspace.ROWS else FeatherKind.of(item).maxH
         val frame = ResizeFrame(item, view, min, maxRows)
         root.addView(frame, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        frame.toolbar = widgetToolbar(item).also {
-            root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        }
         resize = frame
         containerFor(item.page).nameless = view
-        view.post { frame.placeToolbar() }
         if (!view.isInTouchMode) {
             android.widget.Toast.makeText(activity, "Resize it with the arrows, then press OK", android.widget.Toast.LENGTH_SHORT).show()
         }
@@ -2069,51 +2081,8 @@ class HomeScreen(
         resize = null
         containerFor(frame.item.page).nameless = null
         root.removeView(frame)
-        frame.toolbar?.let(root::removeView)
         workspace.save()
         return true
-    }
-
-    /** The widget's actions, in a small bar beside the resize frame. */
-    private fun widgetToolbar(item: HomeItem): View {
-        val p = palette()
-        val actions = mutableListOf<MenuItem>()
-        when (item.type) {
-            HomeItem.Type.CLOCK, HomeItem.Type.WIDGET -> widgetSettings(item)?.let { actions += it }
-            HomeItem.Type.APP, HomeItem.Type.FOLDER -> Unit
-        }
-        actions += MenuItem("Remove", R.drawable.ic_close, danger = true) { remove(item) }
-        return LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            // A pill, as are the buttons inside it.
-            background = Ui.rounded(activity, p.surface, Ui.RADIUS_PILL)
-            elevation = dp(8).toFloat()
-            val pad = dp(TOOLBAR_PADDING)
-            setPadding(pad, pad, pad, pad)
-            actions.forEachIndexed { i, action ->
-                val color = if (action.danger) p.danger else p.text
-                addView(TextView(activity).apply {
-                    text = action.label
-                    gravity = Gravity.CENTER_VERTICAL
-                    style(TextStyle.Label, color)
-                    setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14f)
-                    setCompoundDrawablesRelativeWithIntrinsicBounds(action.icon, 0, 0, 0)
-                    compoundDrawablePadding = dp(8)
-                    compoundDrawableTintList = android.content.res.ColorStateList.valueOf(color)
-                    setPadding(dp(14), 0, dp(16), 0)
-                    background = Ui.rounded(activity, if (action.danger) p.dangerSurface else p.surfaceHigh, Ui.RADIUS_PILL)
-                    foreground = Ui.pressable(activity, Ui.RADIUS_PILL)
-                    isFocusable = true
-                    setOnClickListener {
-                        finishResize()
-                        action.action()
-                    }
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)).apply {
-                    if (i > 0) marginStart = dp(TOOLBAR_PADDING)
-                })
-            }
-            alpha = 0f
-        }
     }
 
     /** A frame with a handle on each side; drag a handle to change the widget's size in whole cells. */
@@ -2125,7 +2094,6 @@ class HomeScreen(
         /** The most rows it can take. */
         val maxRows: Int,
     ) : View(activity) {
-        var toolbar: View? = null
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = dp(2).toFloat()
@@ -2133,7 +2101,7 @@ class HomeScreen(
         }
         private val knob = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFFFFFF.toInt() }
         private var handle = -1 // 0 left, 1 top, 2 right, 3 bottom
-        /** This gesture belongs to the widget or the toolbar, not the frame. */
+        /** This gesture belongs to the widget, not the frame. */
         private var passThrough = false
 
         /** Around the widget's cells, worked out from them, so the frame moves in the same frame as the widget. */
@@ -2166,28 +2134,6 @@ class HomeScreen(
             b.left to b.centerY(), b.centerX() to b.top, b.right to b.centerY(), b.centerX() to b.bottom,
         )
 
-        /**
-         * Above the widget if there's room on the page, otherwise below, centered on it. A widget
-         * that fills the page has it inside along its bottom, so it never covers the dock.
-         */
-        fun placeToolbar() {
-            val bar = toolbar ?: return
-            bar.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
-            val b = bounds()
-            val gap = dp(12)
-            val above = b.top - gap - bar.measuredHeight
-            val below = b.bottom + gap
-            val y = when {
-                above > rectInRoot(pages).top -> above
-                below + bar.measuredHeight < rectInRoot(dock).top - gap -> below
-                else -> b.bottom - gap - bar.measuredHeight
-            }
-            val x = (b.centerX() - bar.measuredWidth / 2f).coerceIn(dp(12).toFloat(), (root.width - bar.measuredWidth - dp(12)).toFloat())
-            bar.x = x
-            bar.y = y
-            bar.animate().alpha(1f).setDuration(140).start()
-        }
-
         fun handle(ev: MotionEvent): Boolean {
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
@@ -2197,9 +2143,8 @@ class HomeScreen(
                         handle = hit
                         return true
                     }
-                    val onToolbar = toolbar?.let { rectInRoot(it).contains(ev.x.toInt(), ev.y.toInt()) } == true
-                    if (onToolbar || bounds().contains(ev.x, ev.y)) {
-                        // Toolbar buttons and the widget itself (long-press again to drag) work as usual.
+                    if (bounds().contains(ev.x, ev.y)) {
+                        // The widget itself works as usual (held again, it lifts for its menu or a drag).
                         passThrough = true
                         return false
                     }
@@ -2244,36 +2189,11 @@ class HomeScreen(
             item.x = x; item.y = y; item.w = w; item.h = h
             containerFor(item.page).place(view, x, y, w, h)
             invalidate()
-            placeToolbar()
         }
     }
 
     // endregion
 
-    private fun snapshot(view: View): Bitmap {
-        val bitmap = Bitmap.createBitmap(view.width.coerceAtLeast(1), view.height.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-        // Draw without the keypad highlight or press scale.
-        // A Feather widget's background is its card; others' is just the keypad highlight.
-        if (view is CardWidget || view is ClockWidget || view is AnalogClockWidget) {
-            view.draw(Canvas(bitmap))
-            return bitmap
-        }
-        val background = view.background
-        // Putting a background back resets the padding to the background's own; the view's stays.
-        val padding = intArrayOf(view.paddingLeft, view.paddingTop, view.paddingRight, view.paddingBottom)
-        view.background = null
-        val canvas = Canvas(bitmap)
-        // Drawn off screen, the widget isn't cut to its rounded corners; cut it here instead.
-        if (view is WidgetView && view.corner > 0) {
-            canvas.clipPath(android.graphics.Path().apply {
-                addRoundRect(RectF(view.cornerBox), view.corner, view.corner, android.graphics.Path.Direction.CW)
-            })
-        }
-        view.draw(canvas)
-        view.background = background
-        view.setPadding(padding[0], padding[1], padding[2], padding[3])
-        return bitmap
-    }
 
     /**
      * Moves the keypad highlight on the home screen in [direction] (a View.FOCUS_ constant).
@@ -2534,7 +2454,6 @@ class HomeScreen(
         /** An open folder's corners (dp): the icon shape's share of this, at most [FOLDER_MAX_CORNER]. */
         private const val FOLDER_CORNER_BASE = 120
         private const val FOLDER_MAX_CORNER = 40
-        private const val TOOLBAR_PADDING = 6
         /** How long a dragged app hovers over a spot before icons there make room. */
         private const val REORDER_DELAY = 180L
         /** How long a dragged icon waits close to another before that one slides aside. */

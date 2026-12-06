@@ -213,7 +213,7 @@ class DrawerAdapter(
         setPadding(dp(Ui.SPACE_M), 0, dp(Ui.SPACE_L), 0)
         foreground = Ui.pressable(context, Ui.RADIUS_L, focusColor = p.onWall)
         isFocusable = true
-        addView(ImageView(context), LinearLayout.LayoutParams(dp(40), dp(40)))
+        addView(AppIcon(context), LinearLayout.LayoutParams(dp(40), dp(40)))
         addView(TextView(context).apply {
             style(TextStyle.Body, p.onWall)
             maxLines = 1

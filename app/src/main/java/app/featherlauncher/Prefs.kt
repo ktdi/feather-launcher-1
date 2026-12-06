@@ -100,6 +100,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("show_dock", true)
         set(value) = sp.edit().putBoolean("show_dock", value).apply()
 
+    /** A card behind the dock's apps. Off, as on most Android phones, they sit straight on the wallpaper. */
+    var dockBackground: Boolean
+        get() = sp.getBoolean("dock_background", false)
+        set(value) = sp.edit().putBoolean("dock_background", value).apply()
+
     /** A red badge on apps with notifications (needs notification access). */
     var notificationBadges: Boolean
         get() = sp.getBoolean("notification_badges", true)

@@ -31,14 +31,20 @@ class HomeSettings(private val s: SettingsActivity) {
         loadWallpaper(preview)
         content.addView(s.spacer())
         val size = prefs.homeSize
+        val dockBackground = Components.toggleRow(s, p, 0, "Dock background", prefs.dockBackground) {
+            prefs.dockBackground = it
+            show(preview, size)
+        }.apply { visibility = if (prefs.showDock) View.VISIBLE else View.GONE }
         content.addView(Components.group(s, p, listOf(
             Components.row(s, p, 0, "App grid", size.label, chevron = true, inset = Ui.SPACE_L) {
                 s.open(SettingsActivity.Page.GRID)
             },
             Components.toggleRow(s, p, 0, "Dock", prefs.showDock) {
                 prefs.showDock = it
+                dockBackground.visibility = if (it) View.VISIBLE else View.GONE
                 show(preview, size)
             },
+            dockBackground,
             Components.toggleRow(s, p, 0, "App names", prefs.showLabels) {
                 prefs.showLabels = it
                 show(preview, size)
@@ -283,7 +289,7 @@ class HomePreview(private val activity: SettingsActivity, private val p: Palette
         val edge = (g.dockHeight - icon) / 2
         // Its corners follow the icons' shape, as on the home screen (see Workspace.dockRadius).
         val dockRadius = (activity.prefs.iconShape.corner * icon + edge) * k
-        canvas.drawRoundRect(rect, dockRadius, dockRadius, paint)
+        if (activity.prefs.dockBackground) canvas.drawRoundRect(rect, dockRadius, dockRadius, paint)
         val step = if (g.cols > 1) (barW - 2 * edge - icon) / (g.cols - 1) else barW
         // With the empty cells marked, the dock's free places show too, after its apps, where
         // the next app would go: it's drawn as it would be full.

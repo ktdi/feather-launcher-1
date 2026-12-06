@@ -114,9 +114,19 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         // A folder goes back into its icon, seen to the end: its name and the dim behind it fade
         // as it goes. Anything else fades out whole.
         val grow = growing(card)
-        // What was held for a menu goes back down as it closes.
-        overlay.findViewWithTag<View>(LIFTED)?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
-        if (grow == null) overlay.animate().alpha(0f).setDuration(120).withEndAction { root.removeView(overlay) }.start()
+        // What was held for a menu goes back down as it closes, seen whole all the way; then the
+        // thing itself shows again where its copy lands.
+        val lifted = overlay.findViewWithTag<View>(LIFTED)
+        if (lifted != null) {
+            val held = heldUnder
+            heldUnder = null
+            lifted.animate().scaleX(1f).scaleY(1f).setDuration(120).start()
+            card?.animate()?.alpha(0f)?.setDuration(120)?.start()
+            fadeBackdrop(overlay, 255, 0, 120) {
+                held?.alpha = 1f
+                root.removeView(overlay)
+            }
+        } else if (grow == null) overlay.animate().alpha(0f).setDuration(120).withEndAction { root.removeView(overlay) }.start()
         else {
             val (dx, dy, scale) = onto(grow, grow.getTag(R.id.grows_from) as Rect)
             grow.animate().cancel()
@@ -233,11 +243,19 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         }
         val overlay = current as? ViewGroup
         // Exactly over it, measured from the overlay itself (which can sit below the status bar).
-        if (lifted != null && overlay != null) PickUp.floating(overlay, PickUp.picture(lifted), rectIn(lifted, overlay), liftScale).apply {
+        // Held with a finger it's lifted already; held with the keypad it lifts now.
+        if (lifted != null && overlay != null) PickUp.floating(overlay, lifted, rectIn(lifted, overlay), lifted.scaleX).apply {
             tag = LIFTED
             elevation = 0f
+            animate().scaleX(liftScale).scaleY(liftScale).setDuration(140).start()
+            // Hidden under its copy: seen through it (a see-through widget card), it'd show twice.
+            lifted.alpha = 0f
+            heldUnder = lifted
         }
     }
+
+    /** What a menu's lifted copy covers, hidden until the menu closes. */
+    private var heldUnder: View? = null
 
     /** Where [view] is laid out in [parent], at its own size, whatever it's scaled to. */
     private fun rectIn(view: View, parent: View): Rect {
@@ -597,6 +615,8 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         if (current != null) {
             root.removeView(current)
             current = null
+            heldUnder?.alpha = 1f
+            heldUnder = null
         }
         card.tag = CARD
         card.isClickable = true
