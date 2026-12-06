@@ -150,14 +150,7 @@ class LimitActivity : Activity() {
         }
         // A blocked app has no way in until the limit ends.
         if (limit.strictness == Strictness.WAIT) column.addView(button, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))
-        column.addView(TextView(this).apply {
-            text = "Close"
-            gravity = Gravity.CENTER
-            style(TextStyle.Label, p.onWallSecondary)
-            background = Ui.pressable(this@LimitActivity, Ui.RADIUS_PILL)
-            isFocusable = true
-            setOnClickListener { goHome() }
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
+        column.addView(Components.textButton(this, "Close", p.onWallSecondary) { goHome() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
 
         setContentView(root)
         if (limit.strictness == Strictness.WAIT) button.requestFocus()

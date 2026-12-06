@@ -150,18 +150,11 @@ class NotificationSettings(private val s: SettingsActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), 0)
             run {
-                addView(TextView(s).apply {
-                    text = "Delete filter"
-                    gravity = Gravity.CENTER
-                    style(TextStyle.Label, p.danger)
-                    background = Ui.pressable(s, Ui.RADIUS_PILL)
-                    isFocusable = true
-                    setOnClickListener {
-                        s.confirm("Delete filter?", "The notifications it hides will show again.", "Delete", "Cancel") {
-                            store.remove(f.id)
-                            s.filterDraft = null
-                            s.open(SettingsActivity.Page.NOTIFICATIONS)
-                        }
+                addView(Components.textButton(s, "Delete filter", p.danger) {
+                    s.confirm("Delete filter?", "The notifications it hides will show again.", "Delete", "Cancel") {
+                        store.remove(f.id)
+                        s.filterDraft = null
+                        s.open(SettingsActivity.Page.NOTIFICATIONS)
                     }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)).apply { topMargin = s.dp(Ui.SPACE_S) })
             }
@@ -220,17 +213,10 @@ class NotificationSettings(private val s: SettingsActivity) {
         content.addView(Components.group(s, p, history.map { h -> historyRow(p, h) }))
         content.addView(LinearLayout(s).apply {
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_L), 0)
-            addView(TextView(s).apply {
-                text = "Clear history"
-                gravity = Gravity.CENTER
-                style(TextStyle.Label, p.danger)
-                background = Ui.pressable(s, Ui.RADIUS_PILL)
-                isFocusable = true
-                setOnClickListener {
-                    s.confirm("Clear history?", "The hidden notifications listed here will be deleted.", "Clear", "Cancel") {
-                        store.clearHistory()
-                        s.build()
-                    }
+            addView(Components.textButton(s, "Clear history", p.danger) {
+                s.confirm("Clear history?", "The hidden notifications listed here will be deleted.", "Clear", "Cancel") {
+                    store.clearHistory()
+                    s.build()
                 }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)))
         })

@@ -587,14 +587,7 @@ class OnboardingActivity : Activity() {
         }
     }
 
-    private fun textButton(label: String, onClick: () -> Unit) = TextView(this).apply {
-        text = label
-        gravity = Gravity.CENTER
-        style(TextStyle.Label, brand.accent)
-        background = Ui.pressable(context, Ui.RADIUS_PILL)
-        isFocusable = true
-        setOnClickListener { onClick() }
-    }
+    private fun textButton(label: String, onClick: () -> Unit) = Components.textButton(this, label, brand.accent, onClick)
 
     /** Settings rows in a rounded group, as in Settings, the width of the page. */
     private fun group(rows: List<View>) = Components.group(this, palette, rows).apply {

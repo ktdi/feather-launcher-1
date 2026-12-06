@@ -214,19 +214,12 @@ class KeySettings(private val s: SettingsActivity) {
             orientation = LinearLayout.VERTICAL
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), 0)
             run {
-                addView(TextView(s).apply {
-                    text = "Delete shortcut"
-                    gravity = Gravity.CENTER
-                    style(TextStyle.Label, p.danger)
-                    background = Ui.pressable(s, Ui.RADIUS_PILL)
-                    isFocusable = true
-                    setOnClickListener {
-                        val original = draft.original
-                        s.confirm("Delete shortcut?",
-                            "${KeyShortcuts.describe(original)} · ${KeyShortcuts.describe(original.action, ::appLabel)}", "Delete", "Cancel") {
-                            shortcuts.remove(original)
-                            s.closeEditor()
-                        }
+                addView(Components.textButton(s, "Delete shortcut", p.danger) {
+                    val original = draft.original
+                    s.confirm("Delete shortcut?",
+                        "${KeyShortcuts.describe(original)} · ${KeyShortcuts.describe(original.action, ::appLabel)}", "Delete", "Cancel") {
+                        shortcuts.remove(original)
+                        s.closeEditor()
                     }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)).apply { topMargin = s.dp(Ui.SPACE_S) })
             }

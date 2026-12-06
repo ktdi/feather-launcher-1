@@ -176,14 +176,7 @@ class LimitSettings(private val s: SettingsActivity) {
         content.addView(LinearLayout(s).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), 0)
-            addView(TextView(s).apply {
-                text = "Delete limit"
-                gravity = Gravity.CENTER
-                style(TextStyle.Label, p.danger)
-                background = Ui.pressable(s, Ui.RADIUS_PILL)
-                isFocusable = true
-                setOnClickListener { guarded { confirmDelete(limit) } }
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)))
+            addView(Components.textButton(s, "Delete limit", p.danger) { guarded { confirmDelete(limit) } }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, s.dp(48)))
         })
         if (locked) freezeFrom(frozen)
     }
