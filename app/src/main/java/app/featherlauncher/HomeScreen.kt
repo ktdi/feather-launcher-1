@@ -775,25 +775,7 @@ class HomeScreen(
         val fill = if (item.inDock) palette().folderPanel else palette().folderFill
         val from = listOf(prefs.iconShape, fill, dp(64)) + icons.map { it?.let(System::identityHashCode) }
         folderIcons[item.id]?.let { (drawnFrom, bitmap) -> if (drawnFrom == from) return bitmap }
-        return drawFolderIcon(icons, fill).also { folderIcons[item.id] = from to it }
-    }
-
-    private fun drawFolderIcon(icons: List<Bitmap?>, fill: Int): Bitmap {
-        val size = dp(64)
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawPath(prefs.iconShape.path(size.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill })
-        val pad = size * 0.17f
-        val gap = size * 0.07f
-        val mini = (size - 2 * pad - gap) / 2
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        icons.forEachIndexed { i, icon ->
-            if (icon == null) return@forEachIndexed
-            val x = pad + (i % 2) * (mini + gap)
-            val y = pad + (i / 2) * (mini + gap)
-            canvas.drawBitmap(icon, null, RectF(x, y, x + mini, y + mini), paint)
-        }
-        return bitmap
+        return prefs.iconShape.folder(dp(64), fill, icons).also { folderIcons[item.id] = from to it }
     }
 
     /** Puts [key] into [target]: into it if it's a folder, or makes a new folder from two apps. */
@@ -900,7 +882,7 @@ class HomeScreen(
             clipChildren = false
             addView(stack, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
         }
-        icon.setImageBitmap(drawFolderIcon(emptyList(), fill))
+        icon.setImageBitmap(prefs.iconShape.folder(dp(64), fill, emptyList()))
         // Out of the folder as drawn, inside the room around it for the press highlight.
         val from = rectInWindow(icon).apply { inset(icon.paddingLeft, icon.paddingTop) }
         overlays.showPanel(panel, p.searchScrim, from = from, fromCorner = prefs.iconShape.corner * from.width(), grow = card) {

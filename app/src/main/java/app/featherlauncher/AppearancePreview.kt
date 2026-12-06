@@ -156,22 +156,8 @@ class AppearancePreview(private val s: SettingsActivity) {
     }
 
     /** A folder as the home screen draws it: the background color in the icon shape, its apps small inside. */
-    private fun folder(home: Palette, apps: List<AppEntry>, size: Int): Bitmap {
-        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        canvas.drawPath(s.prefs.iconShape.path(size.toFloat()), Paint(Paint.ANTI_ALIAS_FLAG).apply { color = home.folderFill })
-        val pad = size * 0.17f
-        val gap = size * 0.07f
-        val mini = (size - 2 * pad - gap) / 2
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        apps.forEachIndexed { i, app ->
-            val icon = render(app, mini.toInt()) ?: return@forEachIndexed
-            val x = pad + (i % 2) * (mini + gap)
-            val y = pad + (i / 2) * (mini + gap)
-            canvas.drawBitmap(icon, null, RectF(x, y, x + mini, y + mini), paint)
-        }
-        return bitmap
-    }
+    private fun folder(home: Palette, apps: List<AppEntry>, size: Int): Bitmap =
+        s.prefs.iconShape.folder(size, home.folderFill, apps.take(4).map { render(it, folderMini(size).toInt()) })
 
     /** Seven apps: the dock's first, then common ones, then any. Only these are drawn. */
     private fun apps(): List<AppEntry> {
