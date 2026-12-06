@@ -67,39 +67,9 @@ object SettingsIndex {
         }
     }
 
-    /**
-     * Each row's icon color on the main Settings page, as Smart Launcher gives each of its settings
-     * one. All the same strength, so none shouts; rows next to each other differ. A hue, or -1 for
-     * gray (Phone settings, which is the phone's, not Feather's).
-     */
-    private fun hueOf(page: Page?, id: String = "") = when (page) {
-        null -> 145f
-        Page.APPEARANCE -> 28f
-        Page.HOME, Page.GRID -> 212f
-        Page.APP_LIST -> 265f
-        Page.CALENDAR -> 212f
-        Page.KEYS, Page.SHORTCUT -> 322f
-        Page.KEYBOARD, Page.WORDS -> 172f
-        Page.SEARCH -> 186f
-        Page.LIMITS, Page.LIMIT -> 40f
-        Page.NOTIFICATIONS, Page.FILTER, Page.NOTIFICATION_HISTORY -> 8f
-        Page.HIDDEN -> 255f
-        Page.FEEDBACK -> 172f
-        Page.PERMISSIONS -> 40f
-        Page.SHARE -> 280f
-        Page.MAIN, Page.FIND -> when (id) {
-            "backup" -> 190f
-            "updates", "beta" -> 145f
-            "setup" -> 212f
-            else -> -1f
-        }
-    }
-
-    fun colorOf(p: Palette, page: Page?, id: String = ""): Int {
-        val hue = hueOf(page, id)
-        if (hue < 0) return p.textSecondary
-        return if (p.dark) Palette.hsl(hue, 0.72f, 0.68f) else Palette.hsl(hue, 0.66f, 0.46f)
-    }
+    /** Every Settings icon is Feather blue, the Settings accent, so the page reads as one. */
+    @Suppress("UNUSED_PARAMETER")
+    fun colorOf(p: Palette, page: Page?, id: String = ""): Int = p.accent
 
     private fun page(id: String, page: Page?, extra: String) = Entry(id, page?.title ?: "Wallpaper", page, extra = extra, isPage = true)
 
