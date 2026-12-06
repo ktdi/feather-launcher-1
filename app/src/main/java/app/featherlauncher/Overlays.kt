@@ -101,8 +101,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         val overlay = current ?: return false
         current = null
         // The keyboard goes with the sheet that was typed into.
-        root.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-            .hideSoftInputFromWindow(root.windowToken, 0)
+        Ui.hideKeyboard(root)
         setUnderlyingFocusable(true)
         // With the keypad, the highlight goes back where it was, instead of vanishing or landing
         // on whatever Android finds first. (An option that moves it, like Move, does so after this.)
@@ -234,6 +233,10 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
 
         // With something lifted, it's seen whole from the first frame (it's what was being held):
         // only the dim and the menu fade in.
+        // Taken before the menu replaces whatever's open (a folder the app was held in), which
+        // takes the held thing off the screen with it.
+        val liftedPicture = lifted?.let(PickUp::picture)
+        val liftedInWindow = lifted?.let { rectIn(it, null) }
         show(card, scrimAlpha = 0x66, fadeCard = lifted == null)
         if (lifted != null) {
             card.alpha = 0f
@@ -242,10 +245,18 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         val overlay = current as? ViewGroup
         // Exactly over it, measured from the overlay itself (which can sit below the status bar).
         // Held with a finger it's lifted already; held with the keypad it lifts now.
-        if (lifted != null && overlay != null) PickUp.floating(overlay, lifted, rectIn(lifted, overlay), lifted.scaleX).apply {
-            tag = LIFTED
-            elevation = 0f
-            animate().scaleX(liftScale).scaleY(liftScale).setDuration(140).start()
+        if (lifted != null && overlay != null && liftedPicture != null && liftedInWindow != null) {
+            val origin = IntArray(2).also(overlay::getLocationInWindow)
+            val m = PickUp.margin(ctx)
+            val at = Rect(liftedInWindow).apply {
+                offset(-origin[0], -origin[1])
+                inset(-m, -m)
+            }
+            PickUp.floating(overlay, liftedPicture, at, lifted.scaleX).apply {
+                tag = LIFTED
+                elevation = 0f
+                animate().scaleX(liftScale).scaleY(liftScale).setDuration(140).start()
+            }
             // Hidden under its copy: seen through it (a see-through widget card), it'd show twice.
             lifted.alpha = 0f
             heldUnder = lifted
@@ -255,11 +266,11 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
     /** What a menu's lifted copy covers, hidden until the menu closes. */
     private var heldUnder: View? = null
 
-    /** Where [view] is laid out in [parent], at its own size, whatever it's scaled to. */
-    private fun rectIn(view: View, parent: View): Rect {
+    /** Where [view] is laid out in [parent] (or the window), at its own size, whatever it's scaled to. */
+    private fun rectIn(view: View, parent: View?): Rect {
         // Android gives its corner as scaled; its middle stays put as it's scaled.
         val at = IntArray(2).also(view::getLocationInWindow)
-        val origin = IntArray(2).also(parent::getLocationInWindow)
+        val origin = IntArray(2).also { parent?.getLocationInWindow(it) }
         val cx = at[0] - origin[0] + view.width * view.scaleX / 2f
         val cy = at[1] - origin[1] + view.height * view.scaleY / 2f
         val x = Math.round(cx - view.width / 2f)

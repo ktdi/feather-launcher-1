@@ -479,3 +479,47 @@ class AppIcon(context: Context) : ImageView(context) {
         invalidate()
     }
 }
+
+/**
+ * An app as a tile, its icon over its name: in the app list and in an open folder alike.
+ * Pressed, its icon darkens, as on the home screen; the keypad highlight rings the whole tile.
+ */
+@android.annotation.SuppressLint("ViewConstructor")
+class AppTile(context: android.content.Context, p: Palette) : LinearLayout(context) {
+    val icon = AppIcon(context).apply { isDuplicateParentStateEnabled = true }
+    val name = TextView(context).apply {
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12.5f)
+        setTextColor(p.onWall)
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+        gravity = Gravity.CENTER
+        includeFontPadding = false
+        setPadding(0, Ui.dp(context, 8), 0, 0)
+    }
+
+    init {
+        orientation = VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        val pad = Ui.dp(context, 4)
+        setPadding(pad, Ui.dp(context, 10), pad, Ui.dp(context, 10))
+        // The notification badge hangs off the icon's corner.
+        clipChildren = false
+        clipToPadding = false
+        foreground = Ui.focusRing(context, Ui.RADIUS_L, p.onWall)
+        isFocusable = true
+        addView(icon, LayoutParams(Ui.dp(context, SIZE), Ui.dp(context, SIZE)))
+        addView(name, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    /** Shows [app]: its [picture] with its marks (locked, new, notifications), and its [label]. */
+    fun show(picture: android.graphics.Bitmap?, locked: Boolean, isNew: Boolean, badge: Int, label: CharSequence) {
+        icon.setImageBitmap(picture)
+        IconBadges.apply(icon, locked, isNew, SIZE, badge)
+        name.text = label
+    }
+
+    companion object {
+        /** The icon's size (dp). */
+        const val SIZE = 54
+    }
+}

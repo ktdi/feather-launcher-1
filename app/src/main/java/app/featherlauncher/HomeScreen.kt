@@ -895,44 +895,29 @@ class HomeScreen(
     }
 
     private fun folderTile(folder: HomeItem, entry: AppEntry, p: Palette): View {
-        val icon = ImageView(activity).apply {
-            setImageBitmap(repo.icon(entry))
-            IconBadges.apply(this, AppLimits.get(activity).isLocked(entry.packageName), NewApps.get(activity).isNew(entry), 54,
-                prefs.badgeCount(entry.packageName))
-        }
-        return LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(4), dp(Ui.SPACE_S), dp(4), dp(Ui.SPACE_S))
-            // The notification badge hangs off the icon's corner.
-            clipChildren = false
-            clipToPadding = false
-            background = Ui.pressable(activity, Ui.RADIUS_M)
-            isFocusable = true
-            addView(icon, LinearLayout.LayoutParams(dp(54), dp(54)))
-            addView(TextView(activity).apply {
-                text = entry.label
-                style(TextStyle.Caption, p.onWall)
-                typeface = android.graphics.Typeface.DEFAULT
-                maxLines = 1
-                ellipsize = android.text.TextUtils.TruncateAt.END
-                gravity = Gravity.CENTER
-                setPadding(0, dp(6), 0, 0)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        // The same tile as in the app list.
+        return AppTile(activity, p).apply {
+            show(repo.icon(entry), AppLimits.get(activity).isLocked(entry.packageName), NewApps.get(activity).isNew(entry),
+                prefs.badgeCount(entry.packageName), entry.label)
             setOnClickListener {
                 overlays.dismiss()
                 host.launch(entry, icon)
             }
             setOnLongClickListener {
                 performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                drag.arm(DragSource(null, entry, icon, folder, from = rectInWindow(icon)))
-                overlays.showMenu(entry.label, listOf(
-                    MenuItem("Move out of folder", R.drawable.ic_home) {
+                // As everywhere: it lifts, then its menu or a drag ([PickUp]); held with the keypad, its menu.
+                fun menu() = overlays.showMenu(entry.label, listOf(
+                    shortcuts.menuItems(entry),
+                    listOf(MenuItem("Move out of folder", R.drawable.ic_home) {
                         removeFromFolder(folder, entry.key)
                         workspace.save()
                         addApp(entry)
-                    },
-                ), rectInWindow(icon), repo.icon(entry)) { host.showAppInfo(entry) }
+                    }),
+                ), rectInWindow(icon), repo.icon(entry), lifted = icon) { host.showAppInfo(entry) }
+                if (isInTouchMode) {
+                    drag.arm(DragSource(null, entry, icon, folder, from = rectInWindow(icon)))
+                    pickUp.hold(icon) { menu() }
+                } else menu()
                 true
             }
         }

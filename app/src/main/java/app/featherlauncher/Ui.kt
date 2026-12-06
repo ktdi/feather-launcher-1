@@ -23,6 +23,11 @@ object Ui {
         v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).showSoftInput(v, flags)
     }
 
+    /** Puts the keyboard away from [v]'s window. */
+    fun hideKeyboard(v: View) {
+        v.context.getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
+    }
+
     const val SPACE_XS = 4
     const val SPACE_S = 8
     const val SPACE_M = 12

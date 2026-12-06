@@ -526,6 +526,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
             badge = { prefs.badgeCount(it.packageName) },
             onClick = { entry, view -> choose(entry, view) },
             onLongClick = { entry, view ->
+                // The same buzz as anything held on the home screen.
+                view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                 // Only a finger's hold can turn into a drag; held with the keypad, the next touch would pick it up.
                 if (view.isInTouchMode) {
                     appDrag.arm(entry, view)
@@ -741,7 +743,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         if (!drawerOpen) return
         drawerOpen = false
         showingHidden = false
-        getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(search.windowToken, 0)
+        Ui.hideKeyboard(search)
         search.clearFocus()
         home.visibility = View.VISIBLE
         drawer.animate().cancel()

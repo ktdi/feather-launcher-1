@@ -71,7 +71,7 @@ class FeedbackSettings(private val s: SettingsActivity) {
                     sending = true
                     send.text = "Sending…"
                     field.isEnabled = false
-                    s.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
+                    Ui.hideKeyboard(field)
                     send(s, message) { result ->
                         sending = false
                         if (s.isDestroyed) return@send

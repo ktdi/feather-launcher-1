@@ -128,8 +128,7 @@ class SettingsActivity : Activity() {
 
     internal fun open(next: Page) {
         scrolls[current] = scroll.scrollY
-        if (current == Page.FIND && next != Page.FIND) getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-            .hideSoftInputFromWindow(root.windowToken, 0)
+        if (current == Page.FIND && next != Page.FIND) Ui.hideKeyboard(root)
         if (next == Page.FIND) findOpened = null
         // Going back up returns to where that page was scrolled; a page opened afresh starts at the top.
         if (next == Page.MAIN) scrolls.keys.retainAll(setOf(Page.MAIN))

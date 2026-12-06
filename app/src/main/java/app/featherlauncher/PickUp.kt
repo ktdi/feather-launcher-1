@@ -194,12 +194,6 @@ class PickUp(private val root: View) {
             return bitmap
         }
 
-        /** What's seen of [view] floating over [root], over where it is ([at], root coordinates, its own size), at [scale]. */
-        fun floating(root: ViewGroup, view: View, at: Rect, scale: Float): ImageView {
-            val m = margin(view.context)
-            return floating(root, picture(view), Rect(at).apply { inset(-m, -m) }, scale)
-        }
-
         /**
          * What's dragged: [bitmap] over everything in [root], where [origin] (root coordinates)
          * is, lifted as it was held.
