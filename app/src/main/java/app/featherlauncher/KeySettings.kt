@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import android.widget.Toast
 
 /** A shortcut being made or changed on the editor page; any part can still be missing. */
 class ShortcutDraft(
@@ -208,11 +207,11 @@ class KeySettings(private val s: SettingsActivity) {
         val ready = key != null && draft.action != null && (draft.scope != Scope.APP || draft.app != null)
         s.barAction("Save") {
             if (!ready) {
-                Toast.makeText(s, when {
+                s.toast(when {
                     key == null -> "Choose a key first"
                     draft.action == null -> "Choose an action first"
                     else -> "Choose the app it works in"
-                }, Toast.LENGTH_SHORT).show()
+                })
                 return@barAction
             }
             // Replacing another shortcut can't be undone, so it's asked first.

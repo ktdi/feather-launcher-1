@@ -101,7 +101,7 @@ class KeyboardPage(private val s: SettingsActivity) {
                         val predictor = TypingData.predictor(s, language)
                         // Curses and the like are never suggested, so they aren't added either.
                         if (predictor.isBlocked(word)) {
-                            android.widget.Toast.makeText(s, "This word can't be added", android.widget.Toast.LENGTH_SHORT).show()
+                            s.toast("This word can't be added")
                             return@showInput
                         }
                         predictor.user.add(Letters.withFinals(word))

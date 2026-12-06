@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
@@ -484,7 +483,7 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_FAILURE_STORAGE -> Updates.get(context).installEnded("There isn't enough space on your phone. Free up some space and try again.")
             else -> {
                 Updates.get(context).installEnded("The update didn't install. Try again.")
-                Toast.makeText(context, "The update didn't install. Try again from Settings.", Toast.LENGTH_LONG).show()
+                context.toast("The update didn't install. Try again from Settings.", long = true)
             }
         }
     }

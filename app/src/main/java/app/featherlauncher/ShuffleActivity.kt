@@ -31,7 +31,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import java.io.File
 import java.net.URL
 import java.util.concurrent.Executors
@@ -203,7 +202,6 @@ class ShuffleActivity : Activity() {
         if (!isDestroyed && !picking && !overlays.isShowing) build()
     }
 
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     // region Page
 

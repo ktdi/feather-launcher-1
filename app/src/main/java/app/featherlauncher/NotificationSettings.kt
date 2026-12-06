@@ -145,7 +145,7 @@ class NotificationSettings(private val s: SettingsActivity) {
         s.barAction("Save") {
             if (f.app == null && f.words.isEmpty()) {
                 // That would hide every notification on the phone.
-                android.widget.Toast.makeText(s, "Choose an app or add words first", android.widget.Toast.LENGTH_SHORT).show()
+                s.toast("Choose an app or add words first")
                 return@barAction
             }
             store.put(s.filterDraft ?: f)

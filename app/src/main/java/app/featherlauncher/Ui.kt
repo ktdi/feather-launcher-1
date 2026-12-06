@@ -147,6 +147,19 @@ fun TextView.style(style: TextStyle, color: Int) {
 fun View.dp(value: Number) = Ui.dp(context, value)
 fun Context.dp(value: Number) = Ui.dp(this, value)
 
+/** A short message at the bottom of the screen ([long]: kept up longer). */
+fun Context.toast(text: CharSequence, long: Boolean = false) =
+    android.widget.Toast.makeText(this, text, if (long) android.widget.Toast.LENGTH_LONG else android.widget.Toast.LENGTH_SHORT).show()
+
+/** Opens [intent]; when nothing on the phone can, says so instead of crashing. */
+fun Context.startSafely(intent: android.content.Intent, newTask: Boolean = this !is android.app.Activity) {
+    try {
+        startActivity(if (newTask) intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK) else intent)
+    } catch (e: Exception) {
+        toast("Nothing on this phone can open that")
+    }
+}
+
 /** Where [view] is in its window, at its own size (its corner as Android gives it, scaled if it's scaled). */
 fun rectInWindow(view: View): android.graphics.Rect {
     val location = IntArray(2)

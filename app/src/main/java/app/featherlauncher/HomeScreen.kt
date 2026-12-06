@@ -1143,7 +1143,7 @@ class HomeScreen(
             start(src, downX, downY)
             keyCell = Triple(item.page, item.x, item.y)
             showKeyCell()
-            android.widget.Toast.makeText(activity, "Use arrows to move. OK to place, Back to cancel.", android.widget.Toast.LENGTH_SHORT).show()
+            activity.toast("Use arrows to move. OK to place, Back to cancel.")
         }
 
         fun keyStep(dx: Int, dy: Int) {
@@ -2007,7 +2007,7 @@ class HomeScreen(
         resize = frame
         containerFor(item.page).nameless = view
         if (!view.isInTouchMode) {
-            android.widget.Toast.makeText(activity, "Resize it with the arrows, then press OK", android.widget.Toast.LENGTH_SHORT).show()
+            activity.toast("Resize it with the arrows, then press OK")
         }
     }
 

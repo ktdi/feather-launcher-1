@@ -18,7 +18,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 
 /** The launcher's settings, as a full page. Quick, in-context options stay in sheets on the home screen. */
 class SettingsActivity : Activity() {
@@ -1057,7 +1056,7 @@ class SettingsActivity : Activity() {
             contentResolver.openOutputStream(uri, "wt")!!.use { it.write(Backup.export(this).toByteArray()) }
         }.isSuccess
         runOnUiThread {
-            android.widget.Toast.makeText(this, if (ok) "Backup saved" else "Couldn't save the backup", android.widget.Toast.LENGTH_SHORT).show()
+            toast(if (ok) "Backup saved" else "Couldn't save the backup")
         }
     }.start()
 
@@ -1070,7 +1069,7 @@ class SettingsActivity : Activity() {
     /** Asks before replacing everything, showing when the backup was made. */
     private fun confirmRestore(backup: String?, saved: Long?) {
         if (backup == null || saved == null) {
-            android.widget.Toast.makeText(this, "That isn't a Feather Launcher backup", android.widget.Toast.LENGTH_SHORT).show()
+            toast("That isn't a Feather Launcher backup")
             return
         }
         val date = android.text.format.DateFormat.getMediumDateFormat(this).format(java.util.Date(saved))
@@ -1090,7 +1089,7 @@ class SettingsActivity : Activity() {
             PinPad.create(this, palette, overlays, "To open hidden apps") {
                 prefs.hiddenPin = PinPad.hash(it)
                 build()
-                Toast.makeText(this, "PIN set for hidden apps", Toast.LENGTH_SHORT).show()
+                toast("PIN set for hidden apps")
             }
         }
         if (pin == null) return setNew()
@@ -1182,17 +1181,8 @@ class SettingsActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
 
-    internal fun startSafely(intent: Intent) {
-        try {
-            startActivity(intent)
-        } catch (e: Exception) {
-            Toast.makeText(this, "Nothing on this phone can open that", Toast.LENGTH_SHORT).show()
-        }
-    }
-
 
     companion object {
-        /** The other accent colors: names and hues, around the color wheel. */
         /** The color picker while Match wallpaper is on: faded, showing the wallpaper's color. */
         private const val MATCHED_ALPHA = 0.4f
         private const val OPAQUE = 0xFF000000.toInt()

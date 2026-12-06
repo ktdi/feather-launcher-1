@@ -167,8 +167,8 @@ class CalendarSettings(private val s: SettingsActivity) {
     private fun results(query: String, found: List<ClockInfo.Place>?) {
         val p = s.palette
         when {
-            found == null -> android.widget.Toast.makeText(s, "Couldn't search. Check that you're online.", android.widget.Toast.LENGTH_SHORT).show()
-            found.isEmpty() -> android.widget.Toast.makeText(s, "No cities found for \"$query\"", android.widget.Toast.LENGTH_SHORT).show()
+            found == null -> s.toast("Couldn't search. Check that you're online.")
+            found.isEmpty() -> s.toast("No cities found for \"$query\"")
             else -> {
                 val column = android.widget.LinearLayout(s).apply {
                     orientation = android.widget.LinearLayout.VERTICAL

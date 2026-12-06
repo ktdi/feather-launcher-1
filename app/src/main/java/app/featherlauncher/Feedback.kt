@@ -14,7 +14,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -67,7 +66,7 @@ class FeedbackSettings(private val s: SettingsActivity) {
             val message = field.text.toString().trim()
             when {
                 sending -> Unit
-                message.isEmpty() -> Toast.makeText(s, "Write your feedback first", Toast.LENGTH_SHORT).show()
+                message.isEmpty() -> s.toast("Write your feedback first")
                 else -> {
                     sending = true
                     send.text = "Sending…"
@@ -78,7 +77,7 @@ class FeedbackSettings(private val s: SettingsActivity) {
                         if (s.isDestroyed) return@send
                         when (result) {
                             Result.SENT -> {
-                                Toast.makeText(s, "Thanks for your feedback", Toast.LENGTH_SHORT).show()
+                                s.toast("Thanks for your feedback")
                                 // A different draft (the sent one discarded and a new one started)
                                 // stays. Left for another page while it was sending: stays there.
                                 if (s.feedbackDraft.trim() == message) {
@@ -87,8 +86,8 @@ class FeedbackSettings(private val s: SettingsActivity) {
                                     return@send
                                 }
                             }
-                            Result.TOO_MANY -> Toast.makeText(s, "Too many messages. Try again later.", Toast.LENGTH_LONG).show()
-                            Result.FAILED -> Toast.makeText(s, "Couldn't send. Make sure you're online and try again.", Toast.LENGTH_LONG).show()
+                            Result.TOO_MANY -> s.toast("Too many messages. Try again later.", long = true)
+                            Result.FAILED -> s.toast("Couldn't send. Make sure you're online and try again.", long = true)
                         }
                         // The page may have been drawn again while it was sending; this updates the one
                         // showing, back in the box to edit or send again.

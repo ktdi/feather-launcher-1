@@ -43,7 +43,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
-import android.widget.Toast
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -2387,15 +2386,9 @@ class HomeActivity : Activity(), HomeScreen.Host {
         }
     }
 
-    override fun startSafely(intent: Intent) {
-        try {
-            startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (e: Exception) {
-            toast("Nothing on this phone can open that")
-        }
-    }
+    /** Apps and screens opened from the home screen each start in their own task. */
+    override fun startSafely(intent: Intent) = startSafely(intent, newTask = true)
 
-    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
 
     // endregion

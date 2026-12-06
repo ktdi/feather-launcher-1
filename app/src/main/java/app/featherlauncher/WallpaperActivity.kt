@@ -34,7 +34,6 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextClock
 import android.widget.TextView
-import android.widget.Toast
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
@@ -391,7 +390,7 @@ class WallpaperActivity : Activity() {
                     finish()
                 } else {
                     done()
-                    Toast.makeText(this, "Couldn't set the wallpaper", Toast.LENGTH_SHORT).show()
+                    toast("Couldn't set the wallpaper")
                 }
             }
         }) {
@@ -417,7 +416,7 @@ class WallpaperActivity : Activity() {
             startActivity(Intent(this, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             finish()
         } else {
-            Toast.makeText(this, "Couldn't start Photo Shuffle. Try again.", Toast.LENGTH_SHORT).show()
+            toast("Couldn't start Photo Shuffle. Try again.")
         }
     }
 
@@ -521,7 +520,7 @@ class WallpaperActivity : Activity() {
         // Some phones have had their file picker taken out.
         @Suppress("DEPRECATION")
         runCatching { startActivityForResult(photoPicker(many = false), REQUEST_PHOTO) }
-            .onFailure { Toast.makeText(this, NO_PICKER, Toast.LENGTH_SHORT).show() }
+            .onFailure { toast(NO_PICKER) }
     }
 
     /**
@@ -581,7 +580,7 @@ class WallpaperActivity : Activity() {
                 if (preview !== p) return@post
                 if (bitmap == null) {
                     closePreview()
-                    Toast.makeText(this, "Couldn't load the photo", Toast.LENGTH_SHORT).show()
+                    toast("Couldn't load the photo")
                 } else {
                     p.show(bitmap)
                 }
@@ -787,7 +786,7 @@ class WallpaperActivity : Activity() {
                     } else {
                         (setButton as TextView).text = "Set wallpaper"
                         setButton.isEnabled = true
-                        Toast.makeText(this@WallpaperActivity, "Couldn't set the wallpaper", Toast.LENGTH_SHORT).show()
+                        this@WallpaperActivity.toast("Couldn't set the wallpaper")
                     }
                 }
             }
