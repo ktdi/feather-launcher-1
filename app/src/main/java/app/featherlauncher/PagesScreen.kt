@@ -265,9 +265,7 @@ class PagesScreen(
             isDuplicateParentStateEnabled = true
         }
         private val switch = FeatherSwitch(activity, p, !hidden).apply { onWall = true }
-        private val delete = ImageView(activity).apply {
-            setImageResource(R.drawable.ic_delete)
-            imageTintList = android.content.res.ColorStateList.valueOf(p.onWall)
+        private val delete = Components.icon(activity, R.drawable.ic_delete, p.onWall).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
             setPadding(dp(7), dp(7), dp(7), dp(7))
             background = Ui.pressable(activity, Ui.RADIUS_PILL, Ui.rounded(activity, p.glass, Ui.RADIUS_PILL, p.hairline), p.onWall)

@@ -798,10 +798,7 @@ class HomeScreen(
     private fun putInFolder(item: HomeItem, entry: AppEntry) {
         val folders = workspace.items.filter { it.type == HomeItem.Type.FOLDER }
         val options = folders.map { (it.label ?: FOLDER_NAME) to ImageView(activity).apply { setImageBitmap(folderIcon(it)) } } +
-            ("New folder" to ImageView(activity).apply {
-                setImageResource(R.drawable.ic_add)
-                imageTintList = android.content.res.ColorStateList.valueOf(palette().text)
-            })
+            ("New folder" to Components.icon(activity, R.drawable.ic_add, palette().text))
         Components.choiceSheet(activity, palette(), overlays, "Put ${item.label ?: entry.label} in", options, -1) { i ->
             workspace.items.remove(item)
             views.remove(item.id)?.let { (it.parent as? ViewGroup)?.removeView(it) }

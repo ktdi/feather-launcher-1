@@ -269,6 +269,12 @@ object Components {
             setPadding(dp(ctx, Ui.SPACE_L + 4), 0, dp(ctx, Ui.SPACE_L + 6), 0)
         }
 
+    /** A line icon in [color], from the app's own drawings. */
+    fun icon(ctx: Context, res: Int, color: Int) = ImageView(ctx).apply {
+        setImageResource(res)
+        imageTintList = ColorStateList.valueOf(color)
+    }
+
     /** A button that's only its words, the width it's given: Delete, Close, Not now. */
     fun textButton(ctx: Context, text: String, color: Int, onClick: () -> Unit) = TextView(ctx).apply {
         this.text = text

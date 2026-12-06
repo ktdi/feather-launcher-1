@@ -132,10 +132,7 @@ class KeySettings(private val s: SettingsActivity) {
         background = Ui.rounded(s, p.surface, Ui.RADIUS_S)
     }
 
-    private fun chevron(p: Palette) = ImageView(s).apply {
-        setImageResource(R.drawable.ic_chevron_right)
-        imageTintList = ColorStateList.valueOf(p.textTertiary)
-    }
+    private fun chevron(p: Palette) = Components.icon(s, R.drawable.ic_chevron_right, p.textTertiary)
 
     private fun edit(draft: ShortcutDraft) {
         s.draft = draft
@@ -298,10 +295,7 @@ class KeySettings(private val s: SettingsActivity) {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_L), s.dp(Ui.SPACE_XL), s.dp(Ui.SPACE_XL + Ui.SPACE_L))
-            addView(ImageView(s).apply {
-                setImageResource(R.drawable.ic_keyboard)
-                imageTintList = ColorStateList.valueOf(p.accent)
-            }, LinearLayout.LayoutParams(s.dp(40), s.dp(40)))
+            addView(Components.icon(s, R.drawable.ic_keyboard, p.accent), LinearLayout.LayoutParams(s.dp(40), s.dp(40)))
             addView(hint, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
                 topMargin = s.dp(Ui.SPACE_L)
             })
@@ -336,10 +330,7 @@ class KeySettings(private val s: SettingsActivity) {
         val currentType = if (current?.type == ActionType.APP_ACTION) ActionType.APP else current?.type
         Components.choiceSheet(s, p, s.overlays, title,
             types.map { t ->
-                t.label to ImageView(s).apply {
-                    setImageResource(t.icon)
-                    imageTintList = ColorStateList.valueOf(p.textSecondary)
-                }
+                t.label to Components.icon(s, t.icon, p.textSecondary)
             },
             types.indexOf(currentType)) { i ->
             val type = types[i]

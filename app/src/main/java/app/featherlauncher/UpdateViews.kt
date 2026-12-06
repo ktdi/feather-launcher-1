@@ -244,10 +244,7 @@ object UpdateViews {
     fun hint(a: Activity, p: Palette, icon: Int, text: CharSequence, color: Int = p.textSecondary): View = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL
         setPadding(a.dp(Ui.SPACE_XL), a.dp(Ui.SPACE_S), a.dp(Ui.SPACE_XL), a.dp(Ui.SPACE_S))
-        addView(ImageView(a).apply {
-            setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(color)
-        }, LinearLayout.LayoutParams(a.dp(18), a.dp(18)).apply { topMargin = a.dp(1) })
+        addView(Components.icon(a, icon, color), LinearLayout.LayoutParams(a.dp(18), a.dp(18)).apply { topMargin = a.dp(1) })
         addView(TextView(a).apply {
             tag = HINT
             this.text = text

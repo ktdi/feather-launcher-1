@@ -54,10 +54,7 @@ class PinPad private constructor(
             setPadding(dp(Ui.SPACE_L), 0, dp(Ui.SPACE_L), dp(Ui.SPACE_L))
             addView(FrameLayout(context).apply {
                 background = Ui.rounded(context, palette.accentSurface, Ui.RADIUS_PILL)
-                addView(ImageView(context).apply {
-                    setImageResource(R.drawable.ic_lock)
-                    imageTintList = ColorStateList.valueOf(palette.accent)
-                }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                addView(Components.icon(context, R.drawable.ic_lock, palette.accent), FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
             }, LinearLayout.LayoutParams(dp(48), dp(48)).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
                 topMargin = dp(Ui.SPACE_M)
@@ -82,9 +79,7 @@ class PinPad private constructor(
 
     private fun key(label: String): View {
         if (label.isEmpty()) return View(context)
-        val view = if (label == "<") ImageView(context).apply {
-            setImageResource(R.drawable.ic_backspace)
-            imageTintList = ColorStateList.valueOf(palette.text)
+        val view = if (label == "<") Components.icon(context, R.drawable.ic_backspace, palette.text).apply {
             scaleType = ImageView.ScaleType.CENTER
             contentDescription = "Delete"
         } else TextView(context).apply {

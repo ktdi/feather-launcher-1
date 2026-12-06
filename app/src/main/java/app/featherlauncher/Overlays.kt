@@ -335,9 +335,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                 ellipsize = android.text.TextUtils.TruncateAt.END
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (info != null) {
-                addView(ImageView(ctx).apply {
-                    setImageResource(R.drawable.ic_info)
-                    imageTintList = android.content.res.ColorStateList.valueOf(p.textSecondary)
+                addView(Components.icon(ctx, R.drawable.ic_info, p.textSecondary).apply {
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                     val inset = dp(9)
                     setPadding(inset, inset, inset, inset)
@@ -348,7 +346,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                     setOnClickListener {
                         dismiss()
                         info()
-                    }
+                }
                 }, LinearLayout.LayoutParams(dp(38), dp(38)))
             }
         }

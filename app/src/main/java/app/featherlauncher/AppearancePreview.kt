@@ -180,10 +180,7 @@ class AppearancePreview(private val s: SettingsActivity) {
         gravity = Gravity.CENTER_VERTICAL
         background = Ui.rounded(s, home.glass, Ui.RADIUS_PILL)
         setPadding(dp(TEXT_START), 0, dp(TEXT_START), 0)
-        addView(ImageView(s).apply {
-            setImageResource(R.drawable.ic_search)
-            imageTintList = android.content.res.ColorStateList.valueOf(home.onWallSecondary)
-        }, LinearLayout.LayoutParams(dp(20), dp(20)))
+        addView(Components.icon(s, R.drawable.ic_search, home.onWallSecondary), LinearLayout.LayoutParams(dp(20), dp(20)))
         addView(TextView(s).apply {
             text = "Search apps, contacts and more"
             maxLines = 1

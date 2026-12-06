@@ -354,9 +354,7 @@ class DrawerAdapter(
     private val photoIo = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
-    private fun contactButton(icon: Int, description: String, p: Palette, onClick: () -> Unit) = ImageView(context).apply {
-        setImageResource(icon)
-        imageTintList = android.content.res.ColorStateList.valueOf(p.onWall)
+    private fun contactButton(icon: Int, description: String, p: Palette, onClick: () -> Unit) = Components.icon(context, icon, p.onWall).apply {
         scaleType = ImageView.ScaleType.CENTER
         background = Ui.pressable(context, Ui.RADIUS_PILL, focusColor = p.onWall)
         isFocusable = true

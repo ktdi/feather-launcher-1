@@ -948,10 +948,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 // On the filled (light) chip the ring takes the text's dark color so it still shows.
                 foreground = Ui.pressable(this@HomeActivity, Ui.RADIUS_PILL, focusColor = fg)
                 isFocusable = true
-                if (c != null) addView(ImageView(this@HomeActivity).apply {
-                    setImageResource(if (selected) c.filledIconRes else c.iconRes)
-                    imageTintList = android.content.res.ColorStateList.valueOf(fg)
-                }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(Ui.SPACE_S) })
+                if (c != null) addView(Components.icon(this@HomeActivity, if (selected) c.filledIconRes else c.iconRes, fg), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(Ui.SPACE_S) })
                 addView(TextView(this@HomeActivity).apply {
                     text = c?.name ?: "All"
                     style(TextStyle.Button, fg)
@@ -1163,10 +1160,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 tag = c.id
                 contentDescription = c.name
                 foreground = Ui.pressable(this@HomeActivity, Ui.RADIUS_L, focusColor = palette.onWall)
-                addView(ImageView(this@HomeActivity).apply {
-                    setImageResource(if (selected) c.filledIconRes else c.iconRes)
-                    imageTintList = android.content.res.ColorStateList.valueOf(if (selected) palette.homeAccent else palette.onWallSecondary)
-                }, FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER))
+                addView(Components.icon(this@HomeActivity, if (selected) c.filledIconRes else c.iconRes, if (selected) palette.homeAccent else palette.onWallSecondary), FrameLayout.LayoutParams(dp(24), dp(24), android.view.Gravity.CENTER))
                 if (c.id in withNew) addView(View(this@HomeActivity).apply {
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL

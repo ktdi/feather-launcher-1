@@ -30,10 +30,7 @@ class SettingsSearch(private val s: SettingsActivity) {
         background = Ui.rounded(s, p.surfaceHigh, Ui.RADIUS_PILL)
         foreground = Ui.pressable(s, Ui.RADIUS_PILL)
         isFocusable = true
-        addView(ImageView(s).apply {
-            setImageResource(R.drawable.ic_search)
-            imageTintList = ColorStateList.valueOf(p.textSecondary)
-        }, LinearLayout.LayoutParams(s.dp(22), s.dp(22)))
+        addView(Components.icon(s, R.drawable.ic_search, p.textSecondary), LinearLayout.LayoutParams(s.dp(22), s.dp(22)))
         addView(TextView(s).apply {
             text = HINT
             style(TextStyle.Body, p.textSecondary)
@@ -80,9 +77,7 @@ class SettingsSearch(private val s: SettingsActivity) {
                 true
             }
         }
-        val clear = ImageView(s).apply {
-            setImageResource(R.drawable.ic_close)
-            imageTintList = ColorStateList.valueOf(p.textSecondary)
+        val clear = Components.icon(s, R.drawable.ic_close, p.textSecondary).apply {
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             background = Ui.pressable(s, Ui.RADIUS_PILL)
             contentDescription = "Clear"

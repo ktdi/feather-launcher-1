@@ -94,10 +94,7 @@ class LimitActivity : Activity() {
 
         // The message, in the middle of the screen.
         column.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
-        column.addView(ImageView(this).apply {
-            setImageResource(limit.strictness.icon)
-            imageTintList = android.content.res.ColorStateList.valueOf(p.onWall)
-        }, LinearLayout.LayoutParams(dp(36), dp(36)))
+        column.addView(Components.icon(this, limit.strictness.icon, p.onWall), LinearLayout.LayoutParams(dp(36), dp(36)))
         column.addView(TextView(this).apply {
             text = limit.message.ifBlank { if (limit.strictness == Strictness.BLOCK) "This app is blocked for now." else "Do you want to open this right now?" }
             style(TextStyle.Title, p.onWall)

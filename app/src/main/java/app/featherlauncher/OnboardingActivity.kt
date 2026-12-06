@@ -304,10 +304,7 @@ class OnboardingActivity : Activity() {
                         gravity = Gravity.CENTER_VERTICAL
                         setPadding(dp(if (c == null) 14 else 10), 0, dp(14), 0)
                         background = Ui.rounded(context, if (on) palette.onWall else palette.glass, Ui.RADIUS_PILL)
-                        if (c != null) addView(ImageView(context).apply {
-                            setImageResource(c.iconRes)
-                            imageTintList = ColorStateList.valueOf(fg)
-                        }, LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
+                        if (c != null) addView(Components.icon(context, c.iconRes, fg), LinearLayout.LayoutParams(dp(16), dp(16)).apply { marginEnd = dp(6) })
                         addView(TextView(context).apply {
                             text = c?.name ?: "All"
                             style(TextStyle.Label, fg)
@@ -330,10 +327,7 @@ class OnboardingActivity : Activity() {
                 shown.take(6).forEach { c ->
                     val on = c.id == first?.id
                     addView(FrameLayout(context).apply {
-                        addView(ImageView(context).apply {
-                            setImageResource(if (on) c.filledIconRes else c.iconRes)
-                            imageTintList = ColorStateList.valueOf(if (on) palette.onWall else palette.onWallSecondary)
-                        }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                        addView(Components.icon(context, if (on) c.filledIconRes else c.iconRes, if (on) palette.onWall else palette.onWallSecondary), FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
                     }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
                 }
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)))

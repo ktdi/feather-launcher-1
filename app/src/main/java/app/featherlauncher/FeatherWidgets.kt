@@ -166,10 +166,7 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
     protected fun heading(icon: Int, text: String, end: String? = null) = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        addView(ImageView(context).apply {
-            setImageResource(icon)
-            imageTintList = ColorStateList.valueOf(WidgetStyle.accent())
-        }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+        addView(Components.icon(context, icon, WidgetStyle.accent()), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
         addView(WidgetStyle.cardText(context, 14f, WidgetStyle.label, WidgetStyle.accent()).apply { this.text = text },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         if (end != null) addView(WidgetStyle.cardText(context, 13f, WidgetStyle.body, WidgetStyle.onCardQuiet()).apply { this.text = end })
@@ -191,10 +188,7 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
             gravity = Gravity.CENTER_VERTICAL
             addView(FrameLayout(context).apply {
                 background = Ui.rounded(context, WidgetStyle.accentFill(), 16)
-                addView(ImageView(context).apply {
-                    setImageResource(icon)
-                    imageTintList = ColorStateList.valueOf(WidgetStyle.onAccentFill())
-                }, LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                addView(Components.icon(context, icon, WidgetStyle.onAccentFill()), LayoutParams(dp(24), dp(24), Gravity.CENTER))
             }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { marginEnd = dp(14) })
             addView(LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -332,10 +326,7 @@ class UpNextWidget(context: Context, item: HomeItem) : CardWidget(context, item)
                 addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(ImageView(context).apply {
-                        setImageResource(icon)
-                        imageTintList = ColorStateList.valueOf(main)
-                    }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+                    addView(Components.icon(context, icon, main), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
                     addView(fitText(main, 15f).apply { options = detail })
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) })
                 // Where the event is, otherwise what comes after, when there's room.
@@ -347,10 +338,7 @@ class UpNextWidget(context: Context, item: HomeItem) : CardWidget(context, item)
                 if (third != null) addView(LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER_VERTICAL
-                    addView(ImageView(context).apply {
-                        setImageResource(thirdIcon!!)
-                        imageTintList = ColorStateList.valueOf(quiet)
-                    }, LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
+                    addView(Components.icon(context, thirdIcon!!, quiet), LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) })
                     addView(fitText(quiet, 15f).apply { options = third })
                 }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4) })
             }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(12) })

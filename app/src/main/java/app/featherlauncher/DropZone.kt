@@ -43,10 +43,7 @@ class DropZone(
     init {
         setWillNotDraw(false)
         if (icon != 0) {
-            addView(ImageView(context).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(color)
-            }, LayoutParams(Ui.dp(context, 22), Ui.dp(context, 22), Gravity.CENTER))
+            addView(Components.icon(context, icon, color), LayoutParams(Ui.dp(context, 22), Ui.dp(context, 22), Gravity.CENTER))
         }
         alpha = 0f
         animate().alpha(1f).setDuration(150).start()

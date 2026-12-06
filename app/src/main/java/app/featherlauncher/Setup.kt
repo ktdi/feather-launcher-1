@@ -174,10 +174,7 @@ object Setup {
         setPadding(Ui.dp(a, Ui.SPACE_L), Ui.dp(a, Ui.SPACE_M), Ui.dp(a, Ui.SPACE_M), Ui.dp(a, Ui.SPACE_M))
         background = Ui.pressable(a, 0)
         isFocusable = true
-        addView(ImageView(a).apply {
-            setImageResource(item.icon)
-            imageTintList = android.content.res.ColorStateList.valueOf(p.textSecondary)
-        }, LinearLayout.LayoutParams(Ui.dp(a, 22), Ui.dp(a, 22)))
+        addView(Components.icon(a, item.icon, p.textSecondary), LinearLayout.LayoutParams(Ui.dp(a, 22), Ui.dp(a, 22)))
         addView(LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(a).apply {

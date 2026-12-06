@@ -223,10 +223,7 @@ class LimitSettings(private val s: SettingsActivity) {
             addView(LinearLayout(s).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(ImageView(s).apply {
-                    setImageResource(R.drawable.ic_lock)
-                    imageTintList = ColorStateList.valueOf(p.accent)
-                }, LinearLayout.LayoutParams(s.dp(22), s.dp(22)).apply { marginEnd = s.dp(Ui.SPACE_M) })
+                addView(Components.icon(s, R.drawable.ic_lock, p.accent), LinearLayout.LayoutParams(s.dp(22), s.dp(22)).apply { marginEnd = s.dp(Ui.SPACE_M) })
                 addView(TextView(s).apply {
                     text = "Changes are locked"
                     style(TextStyle.Label, p.text)
@@ -385,10 +382,7 @@ class LimitSettings(private val s: SettingsActivity) {
         addView(LinearLayout(s).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(ImageView(s).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(p.textSecondary)
-            }, LinearLayout.LayoutParams(s.dp(18), s.dp(18)).apply { marginEnd = s.dp(Ui.SPACE_S) })
+            addView(Components.icon(s, icon, p.textSecondary), LinearLayout.LayoutParams(s.dp(18), s.dp(18)).apply { marginEnd = s.dp(Ui.SPACE_S) })
             addView(TextView(s).apply {
                 text = label
                 style(TextStyle.Secondary, p.textSecondary)
