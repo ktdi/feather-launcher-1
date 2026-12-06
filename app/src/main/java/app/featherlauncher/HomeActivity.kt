@@ -681,7 +681,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         panelAnimator = android.animation.ValueAnimator.ofFloat(panelProgress, target).apply {
             // Fast start, long gentle landing (Material's emphasized decelerate curve).
             duration = (380 * kotlin.math.abs(target - panelProgress)).toLong().coerceIn(140, 380)
-            interpolator = PANEL_EASING
+            interpolator = Motion.panel
             addUpdateListener { applyPanelProgress(it.animatedValue as Float) }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 // cancel() also calls onAnimationEnd; a cancelled open must not hide the home screen.
@@ -798,7 +798,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         val by = if (dx < 0) 1 else -1
         val next = neighbor(by)
         if (next == null || (!flung && kotlin.math.abs(dx) < list.width / 3f)) {
-            list.animate().translationX(0f).alpha(1f).setDuration(220).setInterpolator(PANEL_EASING).start()
+            list.animate().translationX(0f).alpha(1f).setDuration(220).setInterpolator(Motion.panel).start()
             return
         }
         slideTo(next.id, -by * list.width * 0.35f)
@@ -810,12 +810,12 @@ class HomeActivity : Activity(), HomeScreen.Host {
     /** Slides the list out toward [out], switches to [next], and slides it back in from the other side. */
     private fun slideTo(next: String, out: Float, then: () -> Unit = {}) {
         slidingTo = next
-        list.animate().translationX(out).alpha(0f).setDuration(110).setInterpolator(DecelerateInterpolator()).withEndAction {
+        list.animate().translationX(out).alpha(0f).setDuration(110).setInterpolator(Motion.settle).withEndAction {
             slidingTo = null
             category = next
             updateResults()
             list.translationX = -out
-            list.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(PANEL_EASING).start()
+            list.animate().translationX(0f).alpha(1f).setDuration(260).setInterpolator(Motion.panel).start()
             then()
         }.start()
     }
@@ -1399,7 +1399,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 val start = home[key] ?: return@forEachIndexed
                 val slot = slots.getOrNull(i) ?: return@forEachIndexed
                 view.animate().translationX((slot.left - start.left).toFloat()).translationY((slot.top - start.top).toFloat())
-                    .setDuration(180).setInterpolator(PANEL_EASING).start()
+                    .setDuration(180).setInterpolator(Motion.panel).start()
             }
         }
 
@@ -2283,7 +2283,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             val dx = (slots[i].left - from.left).toFloat()
             val dy = (slots[i].top - from.top).toFloat()
             view.animate().cancel()
-            if (animate) view.animate().translationX(dx).translationY(dy).setDuration(180).setInterpolator(PANEL_EASING).start()
+            if (animate) view.animate().translationX(dx).translationY(dy).setDuration(180).setInterpolator(Motion.panel).start()
             else { view.translationX = dx; view.translationY = dy }
         }
         fun settle() {
@@ -2397,7 +2397,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
         private const val REQUEST_MEDIA = 22
         private const val MAX_FITTING_TABS = 9
         private const val TAB_BAR_HEIGHT = 60
-        val PANEL_EASING = android.view.animation.PathInterpolator(0.05f, 0.7f, 0.1f, 1f)
         /** How far to drag (dp) for a panel to be fully shown. */
         private const val PANEL_PULL = 160
     }

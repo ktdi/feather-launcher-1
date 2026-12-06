@@ -193,7 +193,7 @@ class OnboardingActivity : Activity() {
             val shift = dp(40f) * if (forward) 1 else -1
             page.alpha = 0f
             page.translationX = shift
-            page.animate().alpha(1f).translationX(0f).setDuration(280).setInterpolator(DecelerateInterpolator(2f)).start()
+            page.animate().alpha(1f).translationX(0f).setDuration(280).setInterpolator(Motion.settle).start()
             old.forEach { v ->
                 v.animate().alpha(0f).translationX(-shift).setDuration(180).withEndAction { root.removeView(v) }.start()
             }

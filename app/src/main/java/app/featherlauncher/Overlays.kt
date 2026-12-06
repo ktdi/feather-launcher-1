@@ -149,7 +149,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             val corners = Corners(grow)
             grow.animate().translationX(dx).translationY(dy).scaleX(scale).scaleY(scale)
                 .setUpdateListener { corners.update() }
-                .setDuration(SHRINK_MS).setInterpolator(DecelerateInterpolator(1.5f)).start()
+                .setDuration(SHRINK_MS).setInterpolator(Motion.settle).start()
             siblings(grow).forEach { it.animate().cancel(); it.animate().alpha(0f).setDuration(SHRINK_MS / 3).start() }
             // Gone only once it's back on the folder, which then shows its apps again (onClosed).
             fadeBackdrop(overlay, 255, 0, SHRINK_MS) {
@@ -255,7 +255,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         card.pivotY = if (goesAbove) height.toFloat() else 0f
         card.scaleX = 0.9f
         card.scaleY = 0.9f
-        card.animate().scaleX(1f).scaleY(1f).setDuration(170).setInterpolator(DecelerateInterpolator(2f)).start()
+        card.animate().scaleX(1f).scaleY(1f).setDuration(170).setInterpolator(Motion.settle).start()
 
         // With something lifted, it's seen whole from the first frame (it's what was being held):
         // only the dim and the menu fade in.
@@ -469,7 +469,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
         }
         card.translationY = maxHeight.toFloat() / 2
         card.alpha = 0f
-        card.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(DecelerateInterpolator(2f)).start()
+        card.animate().translationY(0f).alpha(1f).setDuration(220).setInterpolator(Motion.settle).start()
 
         this.onClosed = onClosed
         show(card, scrimAlpha = 0x80)
@@ -585,7 +585,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
             card.scaleX = 0.9f
             card.scaleY = 0.9f
             card.alpha = 0f
-            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(DecelerateInterpolator(2f)).start()
+            card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(200).setInterpolator(Motion.settle).start()
         } else {
             // Drawn only once it's measured, already shrunk onto the folder.
             card.alpha = 0f
@@ -597,7 +597,7 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
                     val corners = Corners(grow)
                     grow.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
                         .setUpdateListener { corners.update() }
-                        .setDuration(GROW_MS).setInterpolator(DecelerateInterpolator(2f)).start()
+                        .setDuration(GROW_MS).setInterpolator(Motion.settle).start()
                     corners.update()
                     siblings(grow).forEach { rest ->
                         rest.alpha = 0f

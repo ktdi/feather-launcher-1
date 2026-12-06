@@ -145,7 +145,7 @@ class PagesScreen(
         animator?.cancel()
         animator = android.animation.ValueAnimator.ofFloat(from, if (opening) 1f else 0f).apply {
             duration = TRANSITION
-            interpolator = HomeActivity.PANEL_EASING
+            interpolator = Motion.panel
             addUpdateListener { apply(it.animatedValue as Float) }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 private var cancelled = false
@@ -307,7 +307,7 @@ class PagesScreen(
                 delete.visibility = View.VISIBLE
                 delete.animate().cancel()
                 delete.animate().alpha(if (value) 1f else 0f).scaleX(if (value) 1f else 0.6f).scaleY(if (value) 1f else 0.6f)
-                    .setDuration(200).setInterpolator(DecelerateInterpolator(2f))
+                    .setDuration(200).setInterpolator(Motion.settle)
                     .withEndAction { if (!hidden) delete.visibility = View.INVISIBLE }.start()
             } else {
                 picture.alpha = alpha
@@ -420,7 +420,7 @@ class PagesScreen(
                 tile.translationX = x - tile.left
                 tile.translationY = y - tile.top
                 if (tile === dragged) continue
-                tile.animate().translationX(0f).translationY(0f).setDuration(180).setInterpolator(DecelerateInterpolator(2f)).start()
+                tile.animate().translationX(0f).translationY(0f).setDuration(180).setInterpolator(Motion.settle).start()
             }
         }
 
@@ -459,7 +459,7 @@ class PagesScreen(
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     dragged = null
                     tile.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f).translationZ(0f)
-                        .setDuration(200).setInterpolator(DecelerateInterpolator(2f)).start()
+                        .setDuration(200).setInterpolator(Motion.settle).start()
                     val to = tiles.indexOf(tile)
                     if (to != dragFrom) {
                         homeScreen.movePage(dragFrom, to)

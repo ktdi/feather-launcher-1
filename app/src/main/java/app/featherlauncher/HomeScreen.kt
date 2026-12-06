@@ -585,7 +585,7 @@ class HomeScreen(
             scaleY = 0.85f
             // Its name is drawn by the page, so the page draws again as it fades in.
             animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(120).setDuration(260)
-                .setInterpolator(DecelerateInterpolator(2f)).setUpdateListener { (parent as? View)?.invalidate() }.start()
+                .setInterpolator(Motion.settle).setUpdateListener { (parent as? View)?.invalidate() }.start()
         }
     }
 
@@ -1158,7 +1158,7 @@ class HomeScreen(
             val vw = view.width.takeIf { it > 0 } ?: view.layoutParams.width
             val vh = view.height.takeIf { it > 0 } ?: view.layoutParams.height
             view.animate().x(origin.left + r.exactCenterX() - vw / 2f).y(origin.top + r.exactCenterY() - lift - vh / 2f)
-                .setDuration(150).setInterpolator(DecelerateInterpolator(2f)).start()
+                .setDuration(150).setInterpolator(Motion.settle).start()
         }
 
         fun keyDrop() {
@@ -1477,7 +1477,7 @@ class HomeScreen(
             folderTarget = next
             next?.let {
                 (views[it.id] as? AppIconView)?.iconView?.animate()?.scaleX(1.12f)?.scaleY(1.12f)?.setDuration(150)
-                    ?.setInterpolator(DecelerateInterpolator(2f))?.start()
+                    ?.setInterpolator(Motion.settle)?.start()
                 val cells = containerFor(it.page)
                 cells.dropPreviewIsIcon = true
                 cells.dropPreviewGrow = true
@@ -1666,13 +1666,13 @@ class HomeScreen(
                 val from = cells.cellRect(Rect(item.x, item.y, item.x + 1, item.y + 1))
                 val to = cells.cellRect(Rect(cell.first, cell.second, cell.first + 1, cell.second + 1))
                 view.animate().translationX((to.left - from.left).toFloat()).translationY((to.top - from.top).toFloat()).alpha(1f)
-                    .setDuration(180).setInterpolator(DecelerateInterpolator(2f)).start()
+                    .setDuration(180).setInterpolator(Motion.settle).start()
             }
             if (gone != null && gone !== bumped?.first) views[gone.id]?.let { view ->
                 // Out past the page's edge, as if into the next page.
                 val past = (view.parent as View).width - view.left
                 view.animate().translationX(past.toFloat()).translationY(0f).alpha(0f).setDuration(240)
-                    .setInterpolator(DecelerateInterpolator(2f)).start()
+                    .setInterpolator(Motion.settle).start()
             }
             shifted = next
             bumped = leaving
@@ -1803,7 +1803,7 @@ class HomeScreen(
             val h = view.height.takeIf { it > 0 } ?: view.layoutParams.height
             view.animate().x(rect.exactCenterX() - w / 2f).y(rect.exactCenterY() - h / 2f)
                 .scaleX(rect.width() / w.toFloat()).scaleY(rect.height() / h.toFloat()).alpha(1f)
-                .setDuration(200).setInterpolator(DecelerateInterpolator(2f))
+                .setDuration(200).setInterpolator(Motion.settle)
                 .withEndAction { finish() }.start()
         }
 
@@ -1921,7 +1921,7 @@ class HomeScreen(
                 if (from == null) continue
                 view.animate().cancel()
                 view.translationX = from - view.left
-                view.animate().translationX(0f).setDuration(180).setInterpolator(DecelerateInterpolator(2f)).start()
+                view.animate().translationX(0f).setDuration(180).setInterpolator(Motion.settle).start()
             }
         }
 

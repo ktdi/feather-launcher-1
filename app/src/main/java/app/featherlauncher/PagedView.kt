@@ -29,7 +29,7 @@ class PagedView(context: Context, attrs: AttributeSet?) : ViewGroup(context, att
         onEmptyLongPress?.invoke(pressX, pressY)
     }
 
-    private val scroller = OverScroller(context, DecelerateInterpolator(2f))
+    private val scroller = OverScroller(context, Motion.settle)
     private val slop = ViewConfiguration.get(context).scaledTouchSlop
     private val minFling = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 4
     private var velocity: VelocityTracker? = null
