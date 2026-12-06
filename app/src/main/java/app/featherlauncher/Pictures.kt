@@ -1,7 +1,11 @@
 package app.featherlauncher
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.os.Build
+import android.os.ext.SdkExtensions
+import android.provider.MediaStore
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -34,6 +38,22 @@ object Pictures {
         val (width, height) = size(file)
         BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample(width, height, w, h) })
     }.getOrNull()
+
+    /**
+     * The system's photo picker, for choosing [many] photos or one. It needs no permission and
+     * shows only what's chosen to the app, for when Feather may not read the phone's photos.
+     * Android 11 and 12 get it from a system update; phones without it use the file picker,
+     * which works the same way.
+     */
+    fun picker(many: Boolean): Intent =
+        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2) {
+            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply {
+                if (many) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
+            }
+        } else {
+            Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many)
+        }
 
     /** A connection to [url] that gives up rather than waiting forever on a bad network. */
     fun connect(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {

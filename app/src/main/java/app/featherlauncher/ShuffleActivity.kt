@@ -6,12 +6,9 @@ import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.ext.SdkExtensions
-import android.provider.MediaStore
 import android.util.Size
 import android.util.TypedValue
 import android.view.Gravity
@@ -644,7 +641,7 @@ class ShuffleActivity : ScrollingPage() {
             albumsNext && !shouldShowRequestPermissionRationale(Shuffle.permissions().first()) -> accessSheet()
             add && Shuffle.canReadPhotos(this) -> openPicker()
             // Not allowed: the system's picker, which needs no access.
-            add -> @Suppress("DEPRECATION") runCatching { startActivityForResult(systemPicker(), REQUEST_ADD) }
+            add -> @Suppress("DEPRECATION") runCatching { startActivityForResult(Pictures.picker(many = true), REQUEST_ADD) }
                 .onFailure { toast(WallpaperActivity.NO_PICKER) }
         }
         readAlbums()
@@ -834,17 +831,6 @@ class ShuffleActivity : ScrollingPage() {
     // endregion
 
     // region Starting
-
-    /**
-     * The system's photo picker, for when Feather may not read the phone's photos: it needs no
-     * access. Android 11 and 12 get it from a system update; phones without it use the file picker.
-     */
-    private fun systemPicker(): Intent =
-        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2) {
-            Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
-        } else {
-            Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-        }
 
     @Deprecated("Platform Activity API")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
