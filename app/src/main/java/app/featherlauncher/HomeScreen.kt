@@ -54,7 +54,7 @@ class HomeScreen(
         fun showAppInfo(entry: AppEntry)
         fun closeDrawer(animate: Boolean)
         /** An app dragged from the app list is taken back there, still being dragged. */
-        fun returnToDrawer(entry: AppEntry, x: Float, y: Float)
+        fun returnToDrawer(entry: AppEntry)
         /** Cancels the touch gesture currently going to the views, once a drag takes it over. */
         fun cancelViewTouches()
         /** The home screen's own options (Add widget, Pages, Wallpaper, Settings). */
@@ -1118,7 +1118,7 @@ class HomeScreen(
             drag.downY = ev.y
         }
         // The gesture that long-pressed an item can still turn into a drag.
-        if (drag.isArmed || drag.active) return drag.handle(ev)
+        if (pickUp.isArmed) return pickUp.handle(ev, ev.x, ev.y)
         resize?.let { return it.handle(ev) }
         return false
     }
@@ -1130,14 +1130,9 @@ class HomeScreen(
     fun armOtherWidget(info: android.appwidget.AppWidgetProviderInfo, preview: View, w: Int, h: Int) =
         drag.arm(DragSource(null, null, preview, other = OtherWidget(info, w, h)))
 
-    /** Lets a long-pressed app in the app list be dragged onto the home screen. */
-    fun armFromDrawer(entry: AppEntry, row: View) = drag.arm(DragSource(null, entry, row))
-
     /** Takes over a drag that started in the app list; it continues from the finger's next move. */
     fun continueDragFromDrawer(entry: AppEntry, row: View) {
-        drag.arm(DragSource(null, entry, row))
-        drag.downX = -10_000f
-        drag.downY = -10_000f
+        drag.armMoving(DragSource(null, entry, row))
     }
 
     /** An icon is being (or about to be) dragged, or a widget resized: swipes must leave it alone. */
@@ -1155,7 +1150,7 @@ class HomeScreen(
 
     private class OtherWidget(val info: android.appwidget.AppWidgetProviderInfo, val w: Int, val h: Int)
 
-    private inner class Drag {
+    private inner class Drag : PickUp.Drag {
         var downX = 0f
         var downY = 0f
         var active = false
@@ -1170,12 +1165,19 @@ class HomeScreen(
         private var dockArranged = false
         private var lastX = 0f
         private var lastY = 0f
-        private val slop = ViewConfiguration.get(activity).scaledTouchSlop * 1.5f
 
         val isArmed get() = source != null
 
+        /** [source] is held: moved, it's dragged ([PickUp] follows the touch). */
         fun arm(source: DragSource) {
             this.source = source
+            pickUp.arm(this, downX, downY)
+        }
+
+        /** Handed over from the app list mid-touch: it's dragged from the next move. */
+        fun armMoving(source: DragSource) {
+            this.source = source
+            pickUp.armMoving(this)
         }
 
         /** Where the keypad has moved the item to (page, column, row); null when not moving by keypad. */
@@ -1188,10 +1190,7 @@ class HomeScreen(
             downY = r.exactCenterY()
             val src = DragSource(item, null, view)
             source = src
-            val now = android.os.SystemClock.uptimeMillis()
-            val ev = MotionEvent.obtain(now, now, MotionEvent.ACTION_MOVE, downX, downY, 0)
-            start(src, ev)
-            ev.recycle()
+            start(src, downX, downY)
             keyCell = Triple(item.page, item.x, item.y)
             showKeyCell()
             android.widget.Toast.makeText(activity, "Use arrows to move. OK to place, Back to cancel.", android.widget.Toast.LENGTH_SHORT).show()
@@ -1290,36 +1289,18 @@ class HomeScreen(
             root.postDelayed({ settleOn(item) }, 320)
         }
 
-        fun handle(ev: MotionEvent): Boolean {
-            val src = source ?: return false
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    if (!active && hypot(ev.x - downX, ev.y - downY) > slop) {
-                        // Its picture takes over, lifted as it's held.
-                        pickUp.cancel()
-                        start(src, ev)
-                    }
-                    if (active) move(ev.x, ev.y)
-                }
-                MotionEvent.ACTION_UP -> {
-                    val wasActive = active
-                    if (active) drop() else pickUp.letGo()
-                    source = null
-                    return wasActive
-                }
-                MotionEvent.ACTION_CANCEL -> {
-                    if (active) cancel()
-                    pickUp.cancel(animate = true)
-                    source = null
-                }
-            }
-            return active
+        override fun start(x: Float, y: Float) {
+            start(source ?: return, x, y)
+        }
+
+        override fun ended() {
+            source = null
         }
 
         private val w get() = source?.item?.w ?: source?.kind?.w ?: source?.other?.w ?: 1
         private val h get() = source?.item?.h ?: source?.kind?.height(cellSizeDp().second) ?: source?.other?.h ?: 1
 
-        private fun start(src: DragSource, ev: MotionEvent) {
+        private fun start(src: DragSource, x: Float, y: Float) {
             active = true
             // A widget's picture is taken from the widget list before it closes, and where an
             // app in a folder is before the folder closes: once it's closing, it's gone or moving.
@@ -1346,27 +1327,27 @@ class HomeScreen(
                     origin = inFolder
                 } else {
                     val size = dp(AppIconView.ICON)
-                    origin = Rect(ev.x.toInt() - size / 2, ev.y.toInt() - size / 2, ev.x.toInt() + size / 2, ev.y.toInt() + size / 2)
+                    origin = Rect(x.toInt() - size / 2, y.toInt() - size / 2, x.toInt() + size / 2, y.toInt() + size / 2)
                     host.closeDrawer(false)
                 }
             }
             // Hold the icon where the finger first pressed it, so it stays under the finger.
             val fromPress = src.item != null || src.folder != null || src.kind != null || src.other != null
-            grabX = (if (fromPress) downX else ev.x) - origin.left
-            grabY = (if (fromPress) downY else ev.y) - origin.top
+            grabX = (if (fromPress) downX else x) - origin.left
+            grabY = (if (fromPress) downY else y) - origin.top
             // As big as it's lifted for its menu: by its own size, without the room around it.
             val pictured = src.item != null || listShot != null
             val room = if (pictured) 2 * PickUp.margin(activity) else 0
             val scale = PickUp.scale(activity, origin.width() - room, origin.height() - room)
             // Lifted from the first frame, as it was held (and as its menu showed it, if that opened).
             dragView = PickUp.floating(root, bitmap, origin, scale).apply {
-                x = ev.x - grabX
-                y = ev.y - grabY
+                this.x = x - grabX
+                this.y = y - grabY
             }
             showEdgeZones(fromDrawer = src.entry != null && src.folder == null)
         }
 
-        private fun move(x: Float, y: Float) {
+        override fun move(x: Float, y: Float) {
             lastX = x
             lastY = y
             val view = dragView ?: return
@@ -1545,7 +1526,8 @@ class HomeScreen(
             dragView = null
             active = false
             source = null
-            host.returnToDrawer(entry, lastX, lastY)
+            pickUp.handOver()
+            host.returnToDrawer(entry)
         }
 
         private var folderTarget: HomeItem? = null
@@ -1861,7 +1843,7 @@ class HomeScreen(
             root.postDelayed({ if (active && keyCell == null) move(lastX, lastY) }, 300)
         }
 
-        private fun drop() {
+        override fun drop() {
             hideEdgeZones()
             // Released before the hover delay ran: work out the spot now.
             if (hoverCell != null && target?.let { Triple(it.first, it.second, it.third) } != hoverCell) applyReorder()
@@ -1932,7 +1914,7 @@ class HomeScreen(
             dragView?.animate()?.alpha(0f)?.setDuration(150)?.withEndAction { finish() }?.start() ?: finish()
         }
 
-        private fun cancel() {
+        override fun cancel() {
             hideEdgeZones()
             clearReorder(commit = false)
             setTarget(null)

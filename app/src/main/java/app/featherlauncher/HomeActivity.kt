@@ -443,8 +443,12 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) touchEndedMove = false
             return true
         }
-        if (tabDrag.handle(ev)) return true
-        if (appDrag.handle(ev)) return true
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) {
+            lastTouchX = ev.rawX
+            lastTouchY = ev.rawY
+        }
+        // Something held in the app list (an app or a tab) owns the touch until it's let go.
+        if (pickUp.handle(ev, ev.rawX, ev.rawY)) return true
         // A drag or resize on the home screen takes over the gesture once it starts.
         if (homeScreen.dispatchTouch(ev)) return true
         return super.dispatchTouchEvent(ev)
@@ -574,7 +578,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (flung || closing > dp(PANEL_PULL) / 2f) hideDrawer() else settlePanel(open = true)
         }
         home.canSteal = { !homeScreen.isBusy }
-        drawer.canSteal = { !homeScreen.isBusy && !overlays.isShowing && !tabDrag.armed && !appDrag.armed }
+        drawer.canSteal = { !homeScreen.isBusy && !overlays.isShowing && !pickUp.isArmed }
         // The category page follows a sideways drag; let go past a third (or flick) to change.
         drawer.onSlide = { dx -> if (!searching && !showingHidden && prefs.drawerCategories) slideCategory(dx) }
         drawer.onSlideEnd = { dx, flung -> if (!searching && !showingHidden && prefs.drawerCategories) endSlide(dx, flung) }
@@ -722,10 +726,10 @@ class HomeActivity : Activity(), HomeScreen.Host {
         settlePanel(open = true)
     }
 
-    override fun returnToDrawer(entry: AppEntry, x: Float, y: Float) {
+    override fun returnToDrawer(entry: AppEntry) {
         category = categories.of(entry)
         openDrawer()
-        appDrag.resume(entry, x, y)
+        appDrag.resume(entry)
     }
 
     override fun closeDrawer(animate: Boolean) {
@@ -1180,8 +1184,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 setOnLongClickListener {
                     it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     if (it.isInTouchMode) {
-                        tabDrag.arm(c.id, it)
                         pickUp.hold(it, shown = it) { categoryMenu(c, it) }
+                        tabDrag.arm(c.id, it)
                     } else categoryMenu(c, it)
                     true
                 }
@@ -1194,53 +1198,24 @@ class HomeActivity : Activity(), HomeScreen.Host {
      * Reordering categories: after a long press on a tab, moving the finger closes the menu
      * and drags the tab along the bar; the others make room as it passes them.
      */
-    private val tabDrag = object {
-        var armed = false
+    private val tabDrag = object : PickUp.Drag {
         private var id: String? = null
-        private var active = false
-        private var downX = 0f
         private var grab = 0f
-        private val slop by lazy { android.view.ViewConfiguration.get(this@HomeActivity).scaledTouchSlop }
 
         fun arm(categoryId: String, tab: View) {
-            armed = true
             id = categoryId
-            downX = lastTouchX
             grab = lastTouchX - rectOf(tab).centerX()
+            pickUp.arm(this, lastTouchX, lastTouchY)
         }
 
-        /** Returns true while it owns the gesture. */
-        fun handle(ev: MotionEvent): Boolean {
-            if (ev.actionMasked == MotionEvent.ACTION_DOWN || ev.actionMasked == MotionEvent.ACTION_MOVE) {
-                lastTouchX = ev.rawX
-                lastTouchY = ev.rawY
-            }
-            if (!armed) return false
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    if (!active && kotlin.math.abs(ev.rawX - downX) > slop) {
-                        active = true
-                        pickUp.cancel()
-                        overlays.dismiss()
-                        cancelViewTouches()
-                    }
-                    if (active) follow(ev.rawX)
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val wasActive = active
-                    if (!active) {
-                        if (ev.actionMasked == MotionEvent.ACTION_UP) pickUp.letGo() else pickUp.cancel(animate = true)
-                    }
-                    armed = false
-                    active = false
-                    if (wasActive) {
-                        updateResults()
-                    }
-                    return wasActive
-                }
-            }
-            return active
+        override fun start(x: Float, y: Float) {
+            overlays.dismiss()
+            cancelViewTouches()
         }
+
+        override fun move(x: Float, y: Float) = follow(x)
+        override fun drop() = updateResults()
+        override fun cancel() = updateResults()
 
         private fun follow(x: Float) {
             val tabs = findViewById<LinearLayout>(R.id.tabs)
@@ -1277,8 +1252,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
      * holding it over a category tab moves it into that category, and the target at the top
      * hands it over to the home screen to be placed there.
      */
-    private val appDrag = object {
-        var armed = false
+    private val appDrag = object : PickUp.Drag {
         private var entry: AppEntry? = null
         private var tile: View? = null
         private var active = false
@@ -1290,51 +1264,28 @@ class HomeActivity : Activity(), HomeScreen.Host {
         private var grabY = 0f
         private var zone: DropZone? = null
         private var hoverTab: String? = null
-        private val slop by lazy { android.view.ViewConfiguration.get(this@HomeActivity).scaledTouchSlop }
         private val root by lazy { findViewById<FrameLayout>(R.id.root) }
         private val switchTab = Runnable { moveToCategory() }
 
         fun arm(app: AppEntry, view: View) {
-            armed = true
             entry = app
             tile = view
             downX = lastTouchX
             downY = lastTouchY
-        }
-
-        fun handle(ev: MotionEvent): Boolean {
-            if (!armed) return false
-            when (ev.actionMasked) {
-                MotionEvent.ACTION_MOVE -> {
-                    if (!active && kotlin.math.hypot(ev.rawX - downX, ev.rawY - downY) > slop) {
-                        pickUp.cancel()
-                        start()
-                    }
-                    if (active) move(ev.rawX, ev.rawY)
-                }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    val wasActive = active
-                    if (active) finish()
-                    else if (ev.actionMasked == MotionEvent.ACTION_UP) pickUp.letGo() else pickUp.cancel(animate = true)
-                    armed = false
-                    return wasActive
-                }
-            }
-            return active
+            pickUp.arm(this, downX, downY)
         }
 
         /** Picks the drag back up after the home screen handed the app back. */
-        fun resume(app: AppEntry, x: Float, y: Float) {
-            armed = true
+        fun resume(app: AppEntry) {
             entry = app
             tile = null
-            downX = x
-            downY = y
-            start()
-            move(x, y)
+            pickUp.armMoving(this)
         }
 
-        private fun start() {
+        override fun drop() = finish()
+        override fun cancel() = finish()
+
+        override fun start(x: Float, y: Float) {
             active = true
             overlays.dismiss()
             cancelViewTouches()
@@ -1342,6 +1293,11 @@ class HomeActivity : Activity(), HomeScreen.Host {
             // Picked up from where its icon is, held where the finger pressed it, lifted as it was held.
             val icon = tile?.let(PickUp::lifted)
             val size = dp(54)
+            // Handed back from the home screen, it's under the finger, wherever that is now.
+            if (icon == null) {
+                downX = x
+                downY = y
+            }
             val origin = icon?.let(::rectOf) ?: android.graphics.Rect(downX.toInt() - size / 2, downY.toInt() - size / 2, downX.toInt() + size / 2, downY.toInt() + size / 2)
             grabX = downX - origin.left
             grabY = downY - origin.top
@@ -1355,7 +1311,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (app.key !in prefs.hidden) showZone()
         }
 
-        private fun move(x: Float, y: Float) {
+        override fun move(x: Float, y: Float) {
             val view = floating ?: return
             view.x = x - grabX
             view.y = y - grabY
@@ -1515,7 +1471,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             val app = entry ?: return
             val view = tile ?: list
             cleanUp()
-            armed = false
+            pickUp.handOver()
             active = false
             // The home screen's own drag takes it from the next move, so the app can be placed anywhere.
             homeScreen.continueDragFromDrawer(app, view)
