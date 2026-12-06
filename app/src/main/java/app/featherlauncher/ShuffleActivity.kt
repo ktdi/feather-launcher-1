@@ -273,7 +273,7 @@ class ShuffleActivity : ScrollingPage() {
         content.addView(View(this), LinearLayout.LayoutParams(1, dp(Ui.SPACE_L)))
         content.addView(Components.group(this, p, listOfNotNull(
             Components.row(this, p, R.drawable.ic_time, "Shuffle frequency", subtitle = prefs.shuffleEvery.label,
-                chevron = true, inset = Ui.SPACE_L) {
+                chevron = true) {
                 val options = Shuffle.Every.entries
                 Components.choiceSheet(this, p, overlays, "Shuffle frequency", options.map { it.label to null },
                     options.indexOf(prefs.shuffleEvery)) {
@@ -281,7 +281,7 @@ class ShuffleActivity : ScrollingPage() {
                     build()
                 }
             }.apply { tag = "frequency" },
-            if (!prefs.shuffleOn) null else Components.row(this, p, R.drawable.ic_close, "Turn off Photo Shuffle", color = p.danger, inset = Ui.SPACE_L) {
+            if (!prefs.shuffleOn) null else Components.row(this, p, R.drawable.ic_close, "Turn off Photo Shuffle", color = p.danger) {
                 CurrentWallpaper.keep(this)
                 Shuffle.stop(this)
                 build()
@@ -310,7 +310,7 @@ class ShuffleActivity : ScrollingPage() {
         val p = palette
         if (Shuffle.onlySomePhotos(this)) {
             content.addView(Components.group(this, p, listOf(
-                Components.row(this, p, R.drawable.ic_photo, "Allow access to more photos", chevron = true, inset = Ui.SPACE_L) { askForPhotos() },
+                Components.row(this, p, R.drawable.ic_photo, "Allow access to more photos", chevron = true) { askForPhotos() },
             )))
             content.addView(View(this), LinearLayout.LayoutParams(1, dp(Ui.SPACE_L)))
         }
@@ -398,8 +398,7 @@ class ShuffleActivity : ScrollingPage() {
             setPadding(dp(Ui.SPACE_XL), 0, dp(Ui.SPACE_L), dp(Ui.SPACE_M))
             addView(TextView(this@ShuffleActivity).apply {
                 text = countText(tiles.size)
-                style(TextStyle.Title, p.text)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                style(TextStyle.Heading, p.text)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(Components.pillButton(this@ShuffleActivity, "Select", p.surfaceHigh, p.text) {
                 selecting = true
@@ -727,8 +726,7 @@ class ShuffleActivity : ScrollingPage() {
                     addView(TextView(this@ShuffleActivity).apply {
                         text = name
                         gravity = Gravity.CENTER
-                        style(TextStyle.Label, if (on) p.onAccent else p.text)
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                        style(TextStyle.Button, if (on) p.onAccent else p.text)
                         setPadding(dp(Ui.SPACE_L), 0, dp(Ui.SPACE_L), 0)
                         background = Ui.rounded(this@ShuffleActivity, if (on) p.accent else p.surfaceHigh, Ui.RADIUS_PILL)
                         foreground = Ui.pressable(this@ShuffleActivity, Ui.RADIUS_PILL)
@@ -745,7 +743,7 @@ class ShuffleActivity : ScrollingPage() {
             })
         })
         if (Shuffle.onlySomePhotos(this)) page.addView(Components.group(this, p, listOf(
-            Components.row(this, p, R.drawable.ic_photo, "Allow access to more photos", chevron = true, inset = Ui.SPACE_L) { askForPhotos() },
+            Components.row(this, p, R.drawable.ic_photo, "Allow access to more photos", chevron = true) { askForPhotos() },
         )).apply { (layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin = dp(Ui.SPACE_M) })
 
         val body = FrameLayout(this)

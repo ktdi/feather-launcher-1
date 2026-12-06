@@ -98,13 +98,13 @@ class WallpaperActivity : ScrollingPage() {
         }
         content.addView(current())
         content.addView(spaced(Components.group(this, p, listOf(
-            Components.row(this, p, R.drawable.ic_wallpaper, "Change wallpaper", chevron = true, inset = Ui.SPACE_L) { showGallery(true) },
+            Components.row(this, p, R.drawable.ic_wallpaper, "Change wallpaper", chevron = true) { showGallery(true) },
         )), Ui.SPACE_L))
         if (prefs.shuffleOn) {
             content.addView(sectionTitle("Photo Shuffle", null))
             content.addView(Components.group(this, p, listOf(
                 Components.row(this, p, R.drawable.ic_shuffle, "Photos", subtitle = "${Shuffle.sourceName(prefs)} · ${prefs.shuffleEvery.label}",
-                    chevron = true, inset = Ui.SPACE_L) { openShuffle() },
+                    chevron = true) { openShuffle() },
             )))
         }
         content.addView(spaced(Components.group(this, p, listOf(
@@ -124,7 +124,7 @@ class WallpaperActivity : ScrollingPage() {
         content.addView(colors())
         content.addView(Components.group(this, p, listOf(
             Components.row(this, p, R.drawable.ic_open_external, "Other wallpaper apps",
-                subtitle = "Includes live wallpapers", chevron = true, inset = Ui.SPACE_L) {
+                subtitle = "Includes live wallpapers", chevron = true) {
                 runCatching { startActivity(Intent.createChooser(Intent(Intent.ACTION_SET_WALLPAPER), "Wallpaper")) }
             },
         )).apply { (layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = dp(Ui.SPACE_XL) })
@@ -237,8 +237,7 @@ class WallpaperActivity : ScrollingPage() {
         addView(card, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, tall(FEATURED_WIDTH)))
         addView(TextView(this@WallpaperActivity).apply {
             text = title
-            style(TextStyle.Label, palette.text)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            style(TextStyle.Button, palette.text)
             setPadding(dp(2), dp(Ui.SPACE_S), 0, 0)
         })
         addView(TextView(this@WallpaperActivity).apply {
@@ -341,8 +340,7 @@ class WallpaperActivity : ScrollingPage() {
         setPadding(dp(Ui.SPACE_XL), dp(Ui.SPACE_XL), dp(Ui.SPACE_XL), dp(Ui.SPACE_M))
         addView(TextView(this@WallpaperActivity).apply {
             text = title
-            style(TextStyle.Title, palette.text)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+            style(TextStyle.Heading, palette.text)
         })
         if (subtitle != null) addView(TextView(this@WallpaperActivity).apply {
             text = subtitle
@@ -363,8 +361,7 @@ class WallpaperActivity : ScrollingPage() {
             setPadding(dp(Ui.SPACE_XL), dp(Ui.SPACE_M), dp(Ui.SPACE_L), dp(Ui.SPACE_S))
             addView(TextView(this@WallpaperActivity).apply {
                 text = name
-                style(TextStyle.Label, palette.textSecondary)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                style(TextStyle.Button, palette.textSecondary)
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             val inUse = prefs.shuffleOn && prefs.shuffleCollection == name
             addView(Components.pillButton(this@WallpaperActivity, if (inUse) "Shuffling" else "Shuffle",
@@ -513,8 +510,7 @@ class WallpaperActivity : ScrollingPage() {
         }
         private val hint = TextView(this@WallpaperActivity).apply {
             text = "Pinch to zoom, drag to move"
-            style(TextStyle.Label, 0xFFFFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            style(TextStyle.Button, 0xFFFFFFFF.toInt())
             gravity = Gravity.CENTER
             setPadding(dp(Ui.SPACE_L), 0, dp(Ui.SPACE_L), 0)
             background = Ui.rounded(this@WallpaperActivity, 0x66000000, Ui.RADIUS_PILL)
