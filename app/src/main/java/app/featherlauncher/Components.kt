@@ -42,17 +42,6 @@ object Components {
             }
         }
 
-    /** A sideways-scrolling row of [tiles]; tile edges line up with the headings. */
-    fun tileRow(ctx: Context, tiles: List<View>): View = HorizontalScrollView(ctx).apply {
-        isHorizontalScrollBarEnabled = false
-        clipToPadding = false
-        addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(ctx, Ui.SPACE_XL), 0, dp(ctx, Ui.SPACE_XL), 0)
-            tiles.forEach(::addView)
-        })
-    }
-
     /** A selectable tile with a picture on top and a caption under it. */
     fun tile(ctx: Context, p: Palette, label: String, selected: Boolean, picture: View, onClick: () -> Unit): View =
         LinearLayout(ctx).apply {

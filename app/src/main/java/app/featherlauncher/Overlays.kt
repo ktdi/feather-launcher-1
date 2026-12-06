@@ -56,8 +56,6 @@ class Overlays(private val root: FrameLayout, private val palette: () -> Palette
     private var focusBeforeScreen: View? = null
 
     val isShowing get() = current != null || screen != null
-    /** A menu or sheet is open, not just a screen. */
-    val hasPopup get() = current != null
 
     /**
      * Shows [view] over everything but menus and sheets, until [dismissScreen]. It animates in and

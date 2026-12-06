@@ -130,8 +130,6 @@ class Palette(
     /** Text on the home screen's colors: near white (or near black) with a touch of the hue. */
     val onWall = if (lightWall) hsl(wallHue, 0.20f, 0.12f) else hsl(wallHue, 0.15f, 0.92f)
     val onWallSecondary = (onWall and 0xFFFFFF) or 0xA6000000.toInt()
-    /** Background of the app drawer. */
-    val scrim = surface
     val stroke = 0
 
     /* Feather's widgets: the same piece, its text, and the accent for what matters most. */
@@ -154,7 +152,6 @@ class Palette(
     val textSecondary = if (dark) 0xB8FFFFFF.toInt() else 0xB31B1C1F.toInt()
     val textTertiary = if (dark) 0x80FFFFFF.toInt() else 0x801B1C1F.toInt()
     val danger = if (dark) 0xFFFF8A80.toInt() else 0xFFC62828.toInt()
-    val dangerSurface = if (dark) hsl(4f, 0.40f, 0.22f) else hsl(4f, 0.80f, 0.94f)
 
     companion object {
         /** The wallpaper's main colors, for offering as accent choices. */

@@ -1436,12 +1436,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
             return found
         }
 
-        /** Where each app tile is on screen. */
-        private fun tilePositions(): Map<String, Pair<Int, Int>> = tileViews().mapValues { (_, v) ->
-            val r = rectOf(v)
-            r.left to r.top
-        }
-
         private fun currentApps(): List<AppEntry> {
             if (showingHidden) return hiddenApps()
             val id = category ?: return emptyList()
@@ -1516,14 +1510,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
     private fun unclipRows(on: Boolean) {
         list.clipChildren = !on
         for (i in 0 until list.childCount) (list.getChildAt(i) as? ViewGroup)?.clipChildren = !on
-    }
-
-    /** Re-renders the category page without jumping back to the top. */
-    private fun updateAppListKeepingScroll() {
-        val first = list.firstVisiblePosition
-        val top = list.getChildAt(0)?.top ?: 0
-        updateAppList()
-        list.setSelectionFromTop(first, top)
     }
 
     private fun appListMenu(anchor: View) = overlays.showMenu(null, listOf(
@@ -2382,9 +2368,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
         val row = list.getChildAt(i) as? ViewGroup ?: return@flatMap emptyList()
         (0 until row.childCount).map(row::getChildAt).filter { it.tag is AppEntry } + listOfNotNull(row.takeIf { it.tag is AppEntry })
     }
-
-    private fun sheetRow(icon: Int, label: String, color: Int = palette.text, onClick: () -> Unit): View =
-        Components.row(this, palette, icon, label, color = color, onClick = onClick)
 
     private fun rectOf(view: View): Rect {
         val location = IntArray(2)

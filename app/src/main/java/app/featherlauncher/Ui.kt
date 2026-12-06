@@ -41,10 +41,6 @@ object Ui {
     /** Side and bottom margin of the dock and tab bar, so they line up across screens. */
     const val BAR_MARGIN = 16
 
-    const val ROW_HEIGHT = 52
-    const val ICON_ROW = 40
-    const val ICON_GRID = 56
-
     val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
     fun dp(context: Context, value: Number): Int = (value.toFloat() * context.resources.displayMetrics.density).roundToInt()

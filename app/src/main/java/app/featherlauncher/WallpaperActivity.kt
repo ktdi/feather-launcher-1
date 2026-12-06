@@ -1026,8 +1026,6 @@ class WallpaperActivity : Activity() {
 
         /** The photo ids in the collection called [name], for [Shuffle]. */
         fun collection(name: String) = COLLECTIONS.firstOrNull { it.first == name }?.second
-        /** The collections' names, in order. */
-        fun collectionNames() = COLLECTIONS.map { it.first }
 
         /** How wide each screen of the current wallpaper is drawn on the Wallpaper page, in dp. */
         private const val CURRENT_WIDTH = 132

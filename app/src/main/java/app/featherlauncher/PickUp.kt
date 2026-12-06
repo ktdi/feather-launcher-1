@@ -88,9 +88,6 @@ class PickUp(private val root: View) {
         return dragging
     }
 
-    /** Something is held, its menu not open yet. */
-    val isHolding get() = menu != null
-
     /**
      * Lifts [view] (what's seen of it, [shown]) and opens [openMenu] if it's held still or let go.
      * The menu shows it lifted above its dim ([Overlays.showMenu]'s lifted).

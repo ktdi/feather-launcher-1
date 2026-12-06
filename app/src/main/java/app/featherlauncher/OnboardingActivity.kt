@@ -655,49 +655,6 @@ class OnboardingActivity : Activity() {
         }
     }
 
-    /**
-     * An icon in a soft circle, what and what it does. With [onClick] it's a row to tap, with a
-     * chevron when it opens a page or a small [action] button when it does something here.
-     */
-    private fun tipRow(icon: Int, what: String, does: String, chevron: Boolean = false, action: String? = null,
-                       onClick: (() -> Unit)? = null) = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        if (onClick != null) {
-            background = android.graphics.drawable.InsetDrawable(Ui.pressable(context, Components.GROUP_RADIUS - 4), dp(4))
-            isFocusable = true
-            setOnClickListener { onClick() }
-        }
-        // After the background, which would otherwise replace it.
-        setPadding(dp(Ui.SPACE_L), dp(Ui.SPACE_M), dp(Ui.SPACE_L), dp(Ui.SPACE_M))
-        addView(FrameLayout(context).apply {
-            background = Ui.rounded(context, brand.soft, Ui.RADIUS_PILL)
-            addView(ImageView(context).apply {
-                setImageResource(icon)
-                imageTintList = ColorStateList.valueOf(brand.accent)
-            }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        }, LinearLayout.LayoutParams(dp(40), dp(40)))
-        addView(LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(TextView(context).apply {
-                text = what
-                style(TextStyle.Label, brand.ink)
-            })
-            addView(TextView(context).apply {
-                text = does
-                style(TextStyle.Secondary, brand.inkSecondary)
-                setPadding(0, dp(2), 0, 0)
-            })
-        }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(Ui.SPACE_L) })
-        if (chevron) addView(ImageView(context).apply {
-            setImageResource(R.drawable.ic_chevron_right)
-            imageTintList = ColorStateList.valueOf(brand.inkTertiary)
-        }, LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginStart = dp(Ui.SPACE_S) })
-        if (action != null) addView(Components.pillButton(context, action, brand.accent, brand.onAccent) { onClick?.invoke() }.apply {
-            isFocusable = false
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(34)).apply { marginStart = dp(Ui.SPACE_S) })
-    }
-
     private fun isHome() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
 
     private fun dp(value: Int) = Ui.dp(this, value)
