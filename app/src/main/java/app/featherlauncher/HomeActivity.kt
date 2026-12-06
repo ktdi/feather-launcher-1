@@ -2189,9 +2189,10 @@ class HomeActivity : Activity(), HomeScreen.Host {
                         if (!hidden) homeScreen.onAppsChanged()
                         updateResults()
                     },
+                    // Only for apps that can be: one that came with the phone has no Uninstall.
                     MenuItem("Uninstall", R.drawable.ic_delete, danger = true) {
                         startSafely(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", entry.packageName, null)))
-                    },
+                    }.takeIf { repo.canUninstall(entry) },
                 ),
             ),
             rectInWindow(row),

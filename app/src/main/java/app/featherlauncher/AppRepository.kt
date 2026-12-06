@@ -49,6 +49,11 @@ class AppRepository(private val context: Context, shape: IconShape) {
 
     fun icon(entry: AppEntry): Bitmap? = icons[entry.key]
 
+    /** Whether [entry] can be uninstalled: apps that came with the phone can't (only turned off, in their app info). */
+    fun canUninstall(entry: AppEntry): Boolean = runCatching {
+        context.packageManager.getApplicationInfo(entry.packageName, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+    }.getOrDefault(false)
+
     /** Feather's own icon, in the shape and look the other icons have (for Feather's widgets). */
     fun ownIcon(): Bitmap? = runCatching {
         shape.render(context.packageManager.getApplicationIcon(context.packageName), iconSize, look, tint)
@@ -234,7 +239,14 @@ class AppRepository(private val context: Context, shape: IconShape) {
     }
 
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = refresh()
+        override fun onPackageRemoved(packageName: String, user: UserHandle) {
+            // Gone from the list and the home screen at once; the full list is read again after.
+            main.post {
+                setApps(apps.filter { it.packageName != packageName })
+                onChanged?.invoke()
+            }
+            refresh()
+        }
         override fun onPackageAdded(packageName: String, user: UserHandle) = refresh()
         override fun onPackageChanged(packageName: String, user: UserHandle) = refresh()
         override fun onPackagesAvailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) = refresh()
