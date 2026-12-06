@@ -24,7 +24,6 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextClock
 import android.widget.TextView
 import java.util.concurrent.Executors
 import kotlin.math.max
@@ -183,11 +182,12 @@ class WallpaperActivity : ScrollingPage() {
         }
     }
 
-    /** One screen of [current]: its wallpaper under a clock (lock) or dock (home), and its name. */
+    /**
+     * One screen of [current]: just its wallpaper, and its name. No imitation clock or dock on
+     * it: they'd never match the real ones (and the dock can be off).
+     */
     private fun screenPicture(picture: Bitmap?, lock: Boolean, height: Int) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        // The clock and dock are drawn to the picture's size, as on the phone's own screens.
-        val k = CURRENT_WIDTH / 72f
         addView(FrameLayout(this@WallpaperActivity).apply {
             background = Ui.rounded(this@WallpaperActivity, palette.surfaceHigh, Ui.RADIUS_L)
             clipToOutline = true
@@ -195,23 +195,6 @@ class WallpaperActivity : ScrollingPage() {
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 setImageBitmap(picture)
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            if (picture != null && lock) addView(TextClock(this@WallpaperActivity).apply {
-                format12Hour = "h:mm"
-                format24Hour = "H:mm"
-                setTextColor(0xFFFFFFFF.toInt())
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f * k)
-                typeface = android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD)
-                setShadowLayer(dp(4) * k, 0f, 0f, 0x66000000)
-                includeFontPadding = false
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-                topMargin = height / 7
-            })
-            if (picture != null && !lock) addView(View(this@WallpaperActivity).apply {
-                background = Ui.rounded(this@WallpaperActivity, 0x33000000, (8 * k).toInt(), 0x26FFFFFF)
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (dp(16) * k).toInt(), Gravity.BOTTOM).apply {
-                val m = (dp(6) * k).toInt()
-                setMargins(m, 0, m, m)
-            })
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
         addView(TextView(this@WallpaperActivity).apply {
             text = if (lock) "Lock screen" else "Home screen"
