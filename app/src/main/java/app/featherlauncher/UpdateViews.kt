@@ -298,4 +298,3 @@ object UpdateViews {
     const val HINT = "hint"
 }
 
-private fun Activity.dp(value: Number) = Ui.dp(this, value)

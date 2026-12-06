@@ -1218,7 +1218,6 @@ class SettingsActivity : Activity() {
         }
     }
 
-    internal fun dp(value: Int) = Ui.dp(this, value)
 
     companion object {
         /** The other accent colors: names and hues, around the color wheel. */

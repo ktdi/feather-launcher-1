@@ -145,4 +145,12 @@ fun TextView.style(style: TextStyle, color: Int) {
 }
 
 fun View.dp(value: Number) = Ui.dp(context, value)
+fun Context.dp(value: Number) = Ui.dp(this, value)
+
+/** Where [view] is in its window, at its own size (its corner as Android gives it, scaled if it's scaled). */
+fun rectInWindow(view: View): android.graphics.Rect {
+    val location = IntArray(2)
+    view.getLocationInWindow(location)
+    return android.graphics.Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
+}
 

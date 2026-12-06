@@ -229,7 +229,6 @@ abstract class CardWidget(context: Context, val item: HomeItem) : FrameLayout(co
     protected fun time(t: Long, zone: java.util.TimeZone? = null): String =
         TimeFormat.format(context, t, zone ?: java.util.TimeZone.getDefault())
 
-    protected fun dp(v: Int) = Ui.dp(context, v)
 
     protected fun gapAbove(v: View, gap: Int) = v.also {
         it.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(gap) }

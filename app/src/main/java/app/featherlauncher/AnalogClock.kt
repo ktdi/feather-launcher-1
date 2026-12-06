@@ -62,7 +62,6 @@ class AnalogClockWidget(context: Context, val item: HomeItem) : FrameLayout(cont
         face.layout(left, top, left + face.measuredWidth, top + face.measuredHeight)
     }
 
-    private fun dp(value: Int) = Ui.dp(context, value)
 
     /** The face itself, drawn to its size; the second hand moves only while it's on screen. */
     private inner class Face(context: Context) : View(context) {

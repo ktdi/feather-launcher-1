@@ -657,7 +657,6 @@ class OnboardingActivity : Activity() {
 
     private fun isHome() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
 
-    private fun dp(value: Int) = Ui.dp(this, value)
     private fun dp(value: Float) = value * resources.displayMetrics.density
 
     // endregion

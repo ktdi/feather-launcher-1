@@ -259,7 +259,6 @@ class LimitActivity : Activity() {
         return super.dispatchKeyEvent(event)
     }
 
-    private fun dp(value: Int) = Ui.dp(this, value)
 
     companion object {
         private const val EXTRA_PACKAGE = "package"

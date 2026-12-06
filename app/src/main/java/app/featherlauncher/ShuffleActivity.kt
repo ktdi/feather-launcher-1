@@ -1005,7 +1005,6 @@ class ShuffleActivity : Activity() {
 
     // endregion
 
-    private fun dp(value: Int) = Ui.dp(this, value)
 
     /** A frame as tall as it is wide. */
     private open class SquareFrame(context: android.content.Context) : FrameLayout(context) {

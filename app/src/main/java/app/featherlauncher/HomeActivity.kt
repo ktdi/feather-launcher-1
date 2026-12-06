@@ -853,7 +853,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         val keep = focused?.let { f ->
             var row: View = f
             while (row.parent !== list) row = row.parent as? View ?: return@let null
-            list.getPositionForView(row) to rectOf(f).centerX()
+            list.getPositionForView(row) to rectInWindow(f).centerX()
         }
         if (searching) updateSearch() else updateAppList()
         if (key != shownKey) {
@@ -1204,7 +1204,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
 
         fun arm(categoryId: String, tab: View) {
             id = categoryId
-            grab = lastTouchX - rectOf(tab).centerX()
+            grab = lastTouchX - rectInWindow(tab).centerX()
             pickUp.arm(this, lastTouchX, lastTouchY)
         }
 
@@ -1222,7 +1222,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             val shown = visibleCategories()
             val from = shown.indexOfFirst { it.id == id }
             if (from < 0 || tabs.childCount == 0) return
-            val bar = rectOf(tabs)
+            val bar = rectInWindow(tabs)
             val tabWidth = bar.width().toFloat() / tabs.childCount
             val to = ((x - grab - bar.left) / tabWidth).toInt().coerceIn(0, shown.size - 1)
             if (to != from) {
@@ -1298,7 +1298,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                 downX = x
                 downY = y
             }
-            val origin = icon?.let(::rectOf) ?: android.graphics.Rect(downX.toInt() - size / 2, downY.toInt() - size / 2, downX.toInt() + size / 2, downY.toInt() + size / 2)
+            val origin = icon?.let(::rectInWindow) ?: android.graphics.Rect(downX.toInt() - size / 2, downY.toInt() - size / 2, downX.toInt() + size / 2, downY.toInt() + size / 2)
             grabX = downX - origin.left
             grabY = downY - origin.top
             val bitmap = repo.icon(app) ?: return
@@ -1323,12 +1323,12 @@ class HomeActivity : Activity(), HomeScreen.Host {
 
             // Over a category tab: after a short hold, move the app there.
             val tabs = findViewById<LinearLayout>(R.id.tabs)
-            val tabsBox = rectOf(findViewById(R.id.tabs_scroll))
+            val tabsBox = rectInWindow(findViewById(R.id.tabs_scroll))
             var overTab: String? = null
             if (!searching && prefs.drawerCategories && tabsBox.contains(x.toInt(), y.toInt())) {
                 val shown = visibleCategories()
                 for (i in 0 until tabs.childCount) {
-                    if (rectOf(tabs.getChildAt(i)).contains(x.toInt(), y.toInt())) overTab = shown.getOrNull(i)?.id
+                    if (rectInWindow(tabs.getChildAt(i)).contains(x.toInt(), y.toInt())) overTab = shown.getOrNull(i)?.id
                 }
             }
             if (overTab != hoverTab) {
@@ -1358,7 +1358,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             if (list.isLayoutRequested) return
             val apps = currentApps()
             views = tileViews()
-            home = views.mapValues { (_, v) -> rectOf(v) }
+            home = views.mapValues { (_, v) -> rectInWindow(v) }
             unclipRows(true)
             val keys = apps.map { it.key }
             // Only apps on screen can be moved among; the order keeps the rest as they were.
@@ -1516,7 +1516,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         MenuItem("Add category", R.drawable.ic_add) { newCategory(null) },
         MenuItem("Hidden apps", R.drawable.ic_visibility_off) { openHiddenApps() },
         MenuItem("Settings", R.drawable.ic_settings, badge = Updates.get(this).available != null) { startActivity(Intent(this, SettingsActivity::class.java)) },
-    ), rectOf(anchor))
+    ), rectInWindow(anchor))
 
     private fun categoryMenu(c: Categories.Item, tab: View) {
         val items = listOfNotNull(
@@ -1532,7 +1532,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             },
         )
         val remove = MenuItem("Remove", R.drawable.ic_delete, danger = true) { confirmRemoveCategory(c) }
-        overlays.showMenu(c.name, listOf(items, listOf(remove)), rectOf(tab), iconRes = c.iconRes, lifted = tab)
+        overlays.showMenu(c.name, listOf(items, listOf(remove)), rectInWindow(tab), iconRes = c.iconRes, lifted = tab)
     }
 
     /** Removing a category can't be undone, so it's asked first, as deleting a page is. */
@@ -1783,7 +1783,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             keyCode == KeyEvent.KEYCODE_MENU -> {
                 val focused = homeScreen.itemFor(currentFocus)
                 if (focused != null) homeScreen.showItemMenu(focused.first, focused.second)
-                else homeMenu(rectOf(currentFocus ?: home))
+                else homeMenu(rectInWindow(currentFocus ?: home))
             }
             else -> return super.onKeyDown(keyCode, event)
         }
@@ -1999,8 +1999,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
             }
         }
         val target = from.focusSearch(direction) ?: return
-        val a = rectOf(from)
-        val b = rectOf(target)
+        val a = rectInWindow(from)
+        val b = rectInWindow(target)
         if (b.bottom <= a.top || b.top >= a.bottom) return
         target.requestFocusFromTouch()
     }
@@ -2071,7 +2071,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         val onListItself = focused === list
         val inChips = focused != null && isInside(focused, chipsScroll)
         val inTabs = focused != null && isInside(focused, findViewById(R.id.tabs_scroll))
-        val x = focused?.let { rectOf(it).centerX() } ?: 0
+        val x = focused?.let { rectInWindow(it).centerX() } ?: 0
         when {
             // Nothing highlighted yet (the panel was opened by touch): any arrow starts at the beginning.
             focused == null || onListItself || focused === focusPark ->
@@ -2134,7 +2134,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
     private fun pick(row: View, x: Int) {
         val targets = ArrayList<View>().also { row.addFocusables(it, View.FOCUS_DOWN) }.ifEmpty { listOf(row) }
         // From touch: leaves touch mode if needed, where a plain request would be refused.
-        targets.minByOrNull { kotlin.math.abs(rectOf(it).centerX() - x) }?.requestFocusFromTouch()
+        targets.minByOrNull { kotlin.math.abs(rectInWindow(it).centerX() - x) }?.requestFocusFromTouch()
         val bottom = list.height - list.paddingBottom
         when {
             row.bottom > bottom -> list.smoothScrollBy(row.bottom - bottom + dp(Ui.SPACE_S), 120)
@@ -2205,7 +2205,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
                     },
                 ),
             ),
-            rectOf(row),
+            rectInWindow(row),
             repo.icon(entry),
             // Its icon stays lifted above the menu's dim.
             lifted = PickUp.lifted(row),
@@ -2290,7 +2290,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             for (j in 0 until row.childCount) row.getChildAt(j).let { t -> (t.tag as? AppEntry)?.let { tiles[it.key] = t } }
             (row.tag as? AppEntry)?.let { tiles[it.key] = row }
         }
-        val home = tiles.mapValues { (_, v) -> rectOf(v) }
+        val home = tiles.mapValues { (_, v) -> rectInWindow(v) }
         // Only apps on screen move; the ones scrolled out of sight keep their places.
         val order = apps.filter { it in home }.toMutableList()
         val slots = order.map { home.getValue(it) }
@@ -2369,12 +2369,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
         (0 until row.childCount).map(row::getChildAt).filter { it.tag is AppEntry } + listOfNotNull(row.takeIf { it.tag is AppEntry })
     }
 
-    private fun rectOf(view: View): Rect {
-        val location = IntArray(2)
-        view.getLocationInWindow(location)
-        return Rect(location[0], location[1], location[0] + view.width, location[1] + view.height)
-    }
-
     // endregion
 
     // region Actions
@@ -2415,7 +2409,6 @@ class HomeActivity : Activity(), HomeScreen.Host {
 
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
-    private fun dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
     // endregion
 

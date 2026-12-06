@@ -180,7 +180,6 @@ class PinPad private constructor(
         }
     }
 
-    private fun dp(v: Int) = Ui.dp(context, v)
 
     companion object {
         private const val LENGTH = 4
@@ -202,4 +201,6 @@ class PinPad private constructor(
             PinPad(context, palette, overlays, null, reason, set).show()
         }
     }
+
+    private fun dp(v: Int) = Ui.dp(context, v)
 }

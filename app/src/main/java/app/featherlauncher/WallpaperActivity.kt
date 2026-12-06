@@ -1014,7 +1014,6 @@ class WallpaperActivity : Activity() {
         instanceFollowRedirects = true
     }
 
-    private fun dp(value: Int) = Ui.dp(this, value)
 
     // endregion
 
