@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Rect
-import android.os.Build
 import android.os.Bundle
 import android.util.TypedValue
 import android.view.Gravity
@@ -15,7 +14,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -61,8 +59,7 @@ class OnboardingActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
+        Pages.setUp(this) { back() }
         prefs = Prefs(this)
         introDone = savedInstanceState?.getBoolean(INTRO_DONE) ?: false
         val dark = when (prefs.themeMode) {
@@ -94,7 +91,6 @@ class OnboardingActivity : Activity() {
             before?.invoke()
             if (onAppListPage) show(step, animate = false)
         }.also { repo.onChanged = it }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         show(saved.getInt("step", 0).coerceIn(0, steps.size - 1), animate = false)
     }
 
@@ -106,8 +102,7 @@ class OnboardingActivity : Activity() {
      * was set before then when the activity is started afresh (as it is on becoming the home app).
      */
     private fun applyBars() {
-        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (darkBars) 0 else light, light)
+        Pages.barIcons(this, darkBars)
     }
 
     override fun onAttachedToWindow() {
@@ -159,11 +154,7 @@ class OnboardingActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         LastInput.key(event)
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) back()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
+        return Pages.backKey(event) { back() } || super.dispatchKeyEvent(event)
     }
 
     private fun next() {

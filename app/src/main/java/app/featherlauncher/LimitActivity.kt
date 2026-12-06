@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.ClipDrawable
 import android.graphics.drawable.LayerDrawable
-import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.TypedValue
@@ -50,16 +49,12 @@ class LimitActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
+        Pages.setUp(this) { goHome() }
         limits = AppLimits.get(this)
         val prefs = Prefs(this)
         palette = Palette.feather(this, prefs.themeMode)
         read(intent)
         build()
-
-        // Newer Android sends Back here instead of as a key press.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { goHome() }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -252,11 +247,7 @@ class LimitActivity : Activity() {
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         LastInput.key(event)
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) goHome()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
+        return Pages.backKey(event) { goHome() } || super.dispatchKeyEvent(event)
     }
 
 

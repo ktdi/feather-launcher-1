@@ -12,7 +12,6 @@ import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
-import android.view.WindowInsetsController
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -139,8 +138,7 @@ class SettingsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
+        Pages.setUp(this) { onBack() }
         prefs = Prefs(this)
         repo = Launcher.repo(this)
         // Opened straight to one page (from the clock's menu, say); Back then closes Settings.
@@ -165,9 +163,6 @@ class SettingsActivity : Activity() {
         root = FrameLayout(this)
         overlays = Overlays(root) { palette }
         setContentView(root)
-
-        // Newer Android sends Back here instead of as a key press.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
         root.setOnApplyWindowInsetsListener { _, windowInsets ->
             val bars = windowInsets.getInsets(WindowInsets.Type.systemBars())
             val next = Rect(bars.left, bars.top, bars.right, bars.bottom)
@@ -219,10 +214,7 @@ class SettingsActivity : Activity() {
         val scrollY = scrollTo ?: if (::scroll.isInitialized) scroll.scrollY else 0
         root.removeAllViews()
         root.setBackgroundColor(p.surface)
-        window.insetsController?.setSystemBarsAppearance(
-            if (p.dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-        )
+        Pages.barIcons(this, p.dark)
 
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val header = if (current == Page.FIND) SettingsSearch(this).header(p) else header(p)
@@ -1173,11 +1165,7 @@ class SettingsActivity : Activity() {
                 } else if (current == Page.FIND) return true
             }
         }
-        if (event.keyCode == KeyEvent.KEYCODE_BACK) {
-            if (event.action == KeyEvent.ACTION_UP) onBack()
-            return true
-        }
-        return super.dispatchKeyEvent(event)
+        return Pages.backKey(event) { onBack() } || super.dispatchKeyEvent(event)
     }
 
 
