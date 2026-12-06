@@ -49,6 +49,11 @@ class AppRepository(private val context: Context, shape: IconShape) {
 
     fun icon(entry: AppEntry): Bitmap? = icons[entry.key]
 
+    /** Feather's own icon, in the shape and look the other icons have (for Feather's widgets). */
+    fun ownIcon(): Bitmap? = runCatching {
+        shape.render(context.packageManager.getApplicationIcon(context.packageName), iconSize, look, tint)
+    }.getOrNull()
+
     /** Loads the cache; [priorityKeys] (the dock) get their icons decoded before the first frame. */
     private var started = false
 

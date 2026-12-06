@@ -722,21 +722,24 @@ class HomeScreen(
                 MenuItem("Rename", R.drawable.ic_edit) { rename(item, FOLDER_NAME) },
                 MenuItem("Remove", R.drawable.ic_close, danger = true) { remove(item) },
             ), anchor, folderIcon(item), lifted = held)
+            // Feather's own widgets show Feather's icon. No info button: Android's page about
+            // Feather itself has nothing for a widget; its settings are in the menu.
             HomeItem.Type.CLOCK -> overlays.showMenu(clockName(item), listOfNotNull(
                 widgetSettings(item),
                 move,
                 MenuItem("Resize", R.drawable.ic_height) { startResize(item) },
                 MenuItem("Remove", R.drawable.ic_close, danger = true) { remove(item) },
-            ), anchor, lifted = held)
+            ), anchor, repo.ownIcon(), lifted = held)
             HomeItem.Type.WIDGET -> {
                 val info = widgets.info(item.ref.toInt())
                 val label = info?.loadLabel(activity.packageManager) ?: "Widget"
                 val items = listOfNotNull(widgetSettings(item), move).toMutableList()
                 if (info != null && info.resizeMode != 0) items += MenuItem("Resize", R.drawable.ic_height) { startResize(item) }
                 items += MenuItem("Remove", R.drawable.ic_close, danger = true) { remove(item) }
-                overlays.showMenu(label, items, anchor, info?.provider?.packageName?.let { pkg ->
-                    repo.apps.firstOrNull { it.packageName == pkg }?.let(repo::icon)
-                }, lifted = held)
+                // Its app's icon and info button, as in that app's own menu.
+                val app = info?.provider?.packageName?.let { pkg -> repo.apps.firstOrNull { it.packageName == pkg } }
+                overlays.showMenu(label, items, anchor, app?.let(repo::icon), lifted = held,
+                    info = app?.let { { host.showAppInfo(it) } })
             }
         }
     }
