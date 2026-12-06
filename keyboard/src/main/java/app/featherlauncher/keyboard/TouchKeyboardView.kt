@@ -61,17 +61,16 @@ class TouchKeyboardView(context: Context) : View(context) {
      */
     var likely: Map<Char, Float> = emptyMap()
 
-    private val density = resources.displayMetrics.density
-    private val gap = 4 * density
-    private val radius = 6 * density
-    var rowHeight = (44 * density).roundToInt()
+    private val gap = dp(4f)
+    private val radius = dp(6f)
+    var rowHeight = dp(44f).roundToInt()
         set(value) { if (field != value) { field = value; requestLayout() } }
+    /** A letter key's width with its gap, a tenth of the row. */
+    private val unit get() = (width - gap) / 10f
 
     private val keyPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
-    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 1.8f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
+    private val iconPaint = strokePaint(dp(1.8f))
     private val path = Path()
 
     /** Keys being touched, by pointer id. */
@@ -79,7 +78,8 @@ class TouchKeyboardView(context: Context) : View(context) {
     /** Where each pointer first touched, which decides the key and its near letters. */
     private val downAt = HashMap<Int, Pair<Float, Float>>()
     private val handler = Handler(Looper.getMainLooper())
-    private var repeating: Runnable? = null
+    /** Delete held: it keeps deleting. */
+    private val deleting = HeldRepeat { listener?.onKey(Key.Kind.DELETE); true }
     private var held: Runnable? = null
     /** The key held long enough to do its held action; its release does nothing more. */
     private var heldDone = false
@@ -102,9 +102,7 @@ class TouchKeyboardView(context: Context) : View(context) {
     private var swiping = -1
     private val swipeX = ArrayList<Float>()
     private val swipeY = ArrayList<Float>()
-    private val trail = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 7 * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
+    private val trail = strokePaint(dp(7f))
 
     fun show(language: Language, page: Layouts.Page, languageKey: Boolean) {
         if (this.language == language && this.page == page && this.languageKey == languageKey && rows.isNotEmpty()) return
@@ -131,7 +129,6 @@ class TouchKeyboardView(context: Context) : View(context) {
     private fun placeKeys() {
         placed.clear()
         if (width == 0) return
-        val unit = (width - gap) / 10f
         rows.forEachIndexed { r, row ->
             var x = gap / 2 + (10f - row.sumOf { it.width.toDouble() }.toFloat()) * unit / 2
             val top = gap / 2 + r * rowHeight
@@ -161,15 +158,15 @@ class TouchKeyboardView(context: Context) : View(context) {
             val ink = if (action) colors.onAccent else colors.text
             when (key.kind) {
                 Key.Kind.LETTER -> {
-                    label(canvas, rect, if (shift != Shift.OFF && language.cased) key.label.uppercase() else key.label, ink, 0.46f)
+                    label(canvas, rect, shown(key), ink, 0.46f)
                     key.hold?.let { corner(canvas, rect, it) }
                 }
                 Key.Kind.TEXT -> label(canvas, rect, key.label, ink, 0.42f)
                 Key.Kind.SYMBOLS, Key.Kind.MORE_SYMBOLS, Key.Kind.LETTERS -> label(canvas, rect, key.label, ink, 0.32f, bold = true)
                 Key.Kind.SPACE -> label(canvas, rect, language.name, colors.textSecondary, 0.30f)
                 Key.Kind.SHIFT -> shiftIcon(canvas, rect, ink)
-                Key.Kind.DELETE -> deleteIcon(canvas, rect, ink)
-                Key.Kind.LANGUAGE -> globeIcon(canvas, rect, ink)
+                Key.Kind.DELETE -> icon(canvas, R.drawable.kb_delete, rect, ink)
+                Key.Kind.LANGUAGE -> icon(canvas, R.drawable.kb_language, rect, ink)
                 Key.Kind.ENTER -> enterIcon(canvas, rect, ink)
                 Key.Kind.GAP -> Unit
             }
@@ -197,7 +194,7 @@ class TouchKeyboardView(context: Context) : View(context) {
         left = left.coerceIn(0f, width - w)
         val r = RectF(left, top, left + w, top + h)
         keyPaint.color = if (previewHeld) colors.accent else colors.key
-        keyPaint.setShadowLayer(4 * density, 0f, 1 * density, 0x40000000)
+        keyPaint.setShadowLayer(dp(4f), 0f, dp(1f), 0x40000000)
         canvas.drawRoundRect(r, radius * 1.5f, radius * 1.5f, keyPaint)
         keyPaint.clearShadowLayer()
         label(canvas, RectF(r.left, r.top, r.right, r.top + h * 0.8f), previewText, if (previewHeld) colors.onAccent else colors.text, 0.62f)
@@ -216,7 +213,7 @@ class TouchKeyboardView(context: Context) : View(context) {
         textPaint.color = color
         textPaint.textSize = rowHeight * size
         textPaint.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        val y = rect.centerY() - (textPaint.descent() + textPaint.ascent()) / 2
+        val y = textPaint.baseline(rect.centerY())
         canvas.drawText(text, rect.centerX(), y, textPaint)
     }
 
@@ -250,11 +247,9 @@ class TouchKeyboardView(context: Context) : View(context) {
         if (shift == Shift.LOCK) canvas.drawLine(cx - s * 0.6f, cy + s * 1.6f, cx + s * 0.6f, cy + s * 1.6f, iconPaint)
     }
 
-    private fun deleteIcon(canvas: Canvas, rect: RectF, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_delete, rect.centerX(), rect.centerY(), rowHeight * 0.5f, color)
-
-    private fun globeIcon(canvas: Canvas, rect: RectF, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_language, rect.centerX(), rect.centerY(), rowHeight * 0.5f, color)
+    /** Icon [res] in the middle of a key. */
+    private fun icon(canvas: Canvas, res: Int, rect: RectF, color: Int) =
+        Icons.draw(context, canvas, res, rect.centerX(), rect.centerY(), rowHeight * 0.5f, color)
 
     private fun enterIcon(canvas: Canvas, rect: RectF, color: Int) {
         val s = iconScale()
@@ -312,7 +307,7 @@ class TouchKeyboardView(context: Context) : View(context) {
                 if (vibrate) performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
                 startHold(hit.first)
                 when (hit.first.kind) {
-                    Key.Kind.LETTER -> showPreview(hit, if (shift != Shift.OFF && language.cased) hit.first.label.uppercase() else hit.first.label)
+                    Key.Kind.LETTER -> showPreview(hit, shown(hit.first))
                     Key.Kind.TEXT -> showPreview(hit, hit.first.label)
                     else -> showPreview(null)
                 }
@@ -362,7 +357,6 @@ class TouchKeyboardView(context: Context) : View(context) {
         val p = event.findPointerIndex(id)
         if (p < 0) return
         val (x0, y0) = downAt[id] ?: return
-        val unit = (width - gap) / 10f
         if (hypot(event.getX(p) - x0, event.getY(p) - y0) < unit * 0.8f) return
         stopHold()
         showPreview(null)
@@ -386,7 +380,7 @@ class TouchKeyboardView(context: Context) : View(context) {
         val p = event.findPointerIndex(id)
         if (p < 0) return
         val x = event.getX(p)
-        val step = (width - gap) / 20f
+        val step = unit / 2
         if (cursorFrom.isNaN()) {
             val (x0, _) = downAt[id] ?: return
             // Sliding at all isn't holding: the keyboard list doesn't open.
@@ -419,7 +413,7 @@ class TouchKeyboardView(context: Context) : View(context) {
 
     /** Where the letter keys are, for reading a swipe. */
     private fun keyPositions(): KeyPositions {
-        val keys = KeyPositions((width - gap) / 10f)
+        val keys = KeyPositions(unit)
         for ((key, r) in placed) if (key.kind == Key.Kind.LETTER) keys.put(key.char, r.centerX(), r.centerY())
         return keys
     }
@@ -430,41 +424,33 @@ class TouchKeyboardView(context: Context) : View(context) {
         when (key.kind) {
             Key.Kind.DELETE -> {
                 listener?.onKey(Key.Kind.DELETE)
-                val repeat = object : Runnable {
-                    override fun run() {
-                        listener?.onKey(Key.Kind.DELETE)
-                        handler.postDelayed(this, 60)
-                    }
-                }
-                repeating = repeat
-                handler.postDelayed(repeat, 400)
+                deleting.start()
             }
             Key.Kind.LETTER -> key.hold?.let { digit ->
-                val hold = Runnable {
-                    heldDone = true
+                hold {
                     if (vibrate) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     preview?.let { showPreview(it, digit, held = true) }
                     listener?.onText(digit)
                 }
-                held = hold
-                handler.postDelayed(hold, 400)
             }
-            Key.Kind.LANGUAGE, Key.Kind.SPACE -> {
-                val hold = Runnable {
-                    heldDone = true
-                    listener?.onLanguageHeld()
-                }
-                held = hold
-                handler.postDelayed(hold, 500)
-            }
+            Key.Kind.LANGUAGE, Key.Kind.SPACE -> hold { listener?.onLanguageHeld() }
             else -> Unit
         }
     }
 
+    /** Does [action] once the key's been held long enough, and nothing more on its release. */
+    private fun hold(action: () -> Unit) {
+        val hold = Runnable {
+            heldDone = true
+            action()
+        }
+        held = hold
+        handler.postDelayed(hold, HeldRepeat.holdMs())
+    }
+
     private fun stopHold() {
-        repeating?.let(handler::removeCallbacks)
+        deleting.stop()
         held?.let(handler::removeCallbacks)
-        repeating = null
         held = null
     }
 
@@ -477,7 +463,7 @@ class TouchKeyboardView(context: Context) : View(context) {
         when (key.kind) {
             Key.Kind.LETTER -> {
                 val meant = meant(key, x, y)
-                val c = if (shift != Shift.OFF && language.cased) meant.char.uppercaseChar() else meant.char
+                val c = if (capitals) meant.char.uppercaseChar() else meant.char
                 l.onLetter(c, near(meant, x, y))
             }
             Key.Kind.TEXT -> l.onText(key.label)
@@ -502,12 +488,11 @@ class TouchKeyboardView(context: Context) : View(context) {
         if (likely.isEmpty()) return key
         val here = likely[Letters.fold(key.char)] ?: 0f
         if (here >= 0.1f) return key
-        val unit = (width - gap) / 10f
         var best = key
         var bestOdds = 0f
         for ((other, r) in placed) {
             if (other === key || other.kind != Key.Kind.LETTER) continue
-            val d = hypot((x - r.centerX()) / unit, (y - r.centerY()) / rowHeight * 1.2f)
+            val d = keysAway(x, y, r)
             if (d > EDGE) continue
             val odds = likely[Letters.fold(other.char)] ?: continue
             if (odds > bestOdds && odds > 4 * (here + 0.02f)) { best = other; bestOdds = odds }
@@ -517,16 +502,23 @@ class TouchKeyboardView(context: Context) : View(context) {
 
     /** The letters near a touch at [x], [y] on [key], each with how far it is: 2 close by, up to 4. */
     private fun near(key: Key, x: Float, y: Float): List<Pair<Char, Int>> {
-        val unit = (width - gap) / 10f
         val out = ArrayList<Pair<Char, Int>>()
         for ((other, r) in placed) {
             if (other === key || other.kind != Key.Kind.LETTER) continue
-            // Distance in key widths, with rows counting a bit more than columns.
-            val d = hypot((x - r.centerX()) / unit, (y - r.centerY()) / rowHeight * 1.2f)
+            val d = keysAway(x, y, r)
             if (d < 1.7f) out += other.char to (1 + (d * 1.6f).roundToInt()).coerceIn(2, 4)
         }
         return out
     }
+
+    /** How far a touch at [x], [y] is from the key at [r], in key widths, with rows counting a bit more than columns. */
+    private fun keysAway(x: Float, y: Float, r: RectF) = hypot((x - r.centerX()) / unit, (y - r.centerY()) / rowHeight * 1.2f)
+
+    /** Letters show and type as capitals: Shift is on, in a language that has them. */
+    private val capitals get() = shift != Shift.OFF && language.cased
+
+    /** What a key shows, as a capital when [capitals]. */
+    private fun shown(key: Key) = if (capitals) key.label.uppercase() else key.label
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()

@@ -3,7 +3,6 @@ package app.featherlauncher.keyboard
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.view.MotionEvent
@@ -78,15 +77,10 @@ class SuggestionBar(context: Context) : View(context) {
 
     private var content = Content()
 
-    private val density = resources.displayMetrics.density
-    private val pad = 10 * density
+    private val pad = dp(10f)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val statusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Typeface.DEFAULT_BOLD }
-    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE; strokeWidth = 1.8f * density; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
-    }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
 
     /** What can be touched, and where. */
     private val targets = ArrayList<Pair<RectF, () -> Unit>>()
@@ -98,7 +92,7 @@ class SuggestionBar(context: Context) : View(context) {
     private var share = 0f
     private val wordsArea = RectF()
 
-    var barHeight = (38 * density).roundToInt()
+    var barHeight = dp(38f).roundToInt()
         set(value) { if (field != value) { field = value; requestLayout() } }
 
     fun show(content: Content) {
@@ -112,7 +106,7 @@ class SuggestionBar(context: Context) : View(context) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), barHeight)
     }
 
-    private fun centerY(paint: Paint) = barHeight / 2f - (paint.descent() + paint.ascent()) / 2
+    private fun centerY(paint: Paint) = paint.baseline(barHeight / 2f)
 
     private fun target(r: RectF, action: () -> Unit) { targets += r to action }
 
@@ -133,7 +127,7 @@ class SuggestionBar(context: Context) : View(context) {
             val m = RectF(width - h * 1.2f, 0f, width.toFloat(), h)
             fill.color = colors.accent
             canvas.drawCircle(m.centerX(), m.centerY(), h * 0.42f, fill)
-            mic(canvas, m.centerX(), m.centerY(), colors.onAccent)
+            icon(canvas, R.drawable.kb_mic, m.centerX(), m.centerY(), colors.onAccent)
             textPaint.color = colors.text
             textPaint.typeface = Typeface.DEFAULT
             canvas.drawText(ellipsize(it, m.left - pad * 2), m.left / 2f, centerY(textPaint), textPaint)
@@ -152,18 +146,18 @@ class SuggestionBar(context: Context) : View(context) {
                 fill.color = colors.selected
                 canvas.drawCircle(r.centerX(), r.centerY(), h * 0.4f, fill)
             }
-            smiley(canvas, r.centerX(), r.centerY(), colors.textSecondary)
+            icon(canvas, R.drawable.kb_emoji, r.centerX(), r.centerY(), colors.textSecondary)
             target(r) { l?.onTool(Tool.EMOJI) }
             left = r.right
             // Settings beside it while there's nothing else to show.
             if (!c.emojiOpen && c.choices.isEmpty()) {
                 val g = RectF(left, 0f, left + h * 1.2f, h)
-                gear(canvas, g.centerX(), g.centerY(), colors.textSecondary)
+                icon(canvas, R.drawable.kb_settings, g.centerX(), g.centerY(), colors.textSecondary)
                 target(g) { l?.onTool(Tool.SETTINGS) }
             }
             if (c.voice) {
                 val m = RectF(width - h * 1.2f, 0f, width.toFloat(), h)
-                mic(canvas, m.centerX(), m.centerY(), colors.textSecondary)
+                icon(canvas, R.drawable.kb_mic, m.centerX(), m.centerY(), colors.textSecondary)
                 target(m) { l?.onTool(Tool.VOICE) }
                 right = m.left
             }
@@ -228,8 +222,8 @@ class SuggestionBar(context: Context) : View(context) {
             val r = RectF(x, 0f, x + share, h)
             if (i == c.picked && box) {
                 fill.color = colors.selected
-                val gap = 4 * density
-                canvas.drawRoundRect(r.left + gap, r.top + gap, r.right - gap, r.bottom - gap, 8 * density, 8 * density, fill)
+                val gap = dp(4f)
+                canvas.drawRoundRect(r.left + gap, r.top + gap, r.right - gap, r.bottom - gap, dp(8f), dp(8f), fill)
             }
             textPaint.color = colors.text
             textPaint.typeface = if (i == c.picked) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
@@ -245,7 +239,7 @@ class SuggestionBar(context: Context) : View(context) {
                 fill.color = colors.textSecondary
                 fill.alpha = 60
                 val lx = if (c.rightToLeft) r.right else r.left
-                canvas.drawRect(lx - density / 2, h * 0.28f, lx + density / 2, h * 0.72f, fill)
+                canvas.drawRect(lx - dp(0.5f), h * 0.28f, lx + dp(0.5f), h * 0.72f, fill)
                 fill.alpha = 255
             }
         }
@@ -293,7 +287,7 @@ class SuggestionBar(context: Context) : View(context) {
         val r = RectF(left + pad * 0.5f, h * 0.14f, right - pad * 0.5f, h * 0.86f)
         fill.color = colors.key
         canvas.drawRoundRect(r, r.height() / 2, r.height() / 2, fill)
-        magnifier(canvas, r.left + h * 0.45f, r.centerY(), colors.textSecondary)
+        icon(canvas, R.drawable.kb_search, r.left + h * 0.45f, r.centerY(), colors.textSecondary)
         textPaint.textSize = barHeight * 0.36f
         textPaint.typeface = Typeface.DEFAULT
         textPaint.textAlign = Paint.Align.LEFT
@@ -306,9 +300,9 @@ class SuggestionBar(context: Context) : View(context) {
             val shown = ellipsizeStart(query, r.right - x - pad)
             canvas.drawText(shown, x, centerY(textPaint), textPaint)
             // The cursor after what's typed.
-            val cx = x + textPaint.measureText(shown) + density * 2
+            val cx = x + textPaint.measureText(shown) + dp(2f)
             fill.color = colors.accent
-            canvas.drawRect(cx, h * 0.3f, cx + density * 1.5f, h * 0.7f, fill)
+            canvas.drawRect(cx, h * 0.3f, cx + dp(1.5f), h * 0.7f, fill)
         }
         textPaint.textAlign = Paint.Align.CENTER
         if (query == null) target(r) { listener?.onTool(Tool.SEARCH) }
@@ -318,7 +312,7 @@ class SuggestionBar(context: Context) : View(context) {
     private fun drawSearch(canvas: Canvas, query: String, found: List<String>) {
         val h = barHeight.toFloat()
         val back = RectF(0f, 0f, h * 1.1f, h)
-        arrowBack(canvas, back.centerX(), back.centerY(), colors.textSecondary)
+        icon(canvas, R.drawable.kb_back, back.centerX(), back.centerY(), colors.textSecondary)
         target(back) { listener?.onTool(Tool.BACK) }
         val boxEnd = back.right + width * 0.36f
         drawSearchBox(canvas, back.right, boxEnd, query)
@@ -349,12 +343,6 @@ class SuggestionBar(context: Context) : View(context) {
         return "…" + text.substring(start)
     }
 
-    private fun magnifier(canvas: Canvas, cx: Float, cy: Float, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_search, cx, cy, s * 2.8f, color)
-
-    private fun arrowBack(canvas: Canvas, cx: Float, cy: Float, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_back, cx, cy, s * 2.8f, color)
-
     /** What was just copied, in a rounded chip with a clipboard, to paste. */
     private fun drawClip(canvas: Canvas, left: Float, right: Float, clip: String) {
         val h = barHeight.toFloat()
@@ -366,25 +354,15 @@ class SuggestionBar(context: Context) : View(context) {
         val r = RectF(cx - w / 2, h * 0.14f, cx + w / 2, h * 0.86f)
         fill.color = colors.key
         canvas.drawRoundRect(r, r.height() / 2, r.height() / 2, fill)
-        clipboard(canvas, r.left + h * 0.42f, r.centerY(), colors.text)
+        icon(canvas, R.drawable.kb_clipboard, r.left + h * 0.42f, r.centerY(), colors.text)
         textPaint.color = colors.text
         canvas.drawText(text, r.left + h * 0.7f + textPaint.measureText(text) / 2, centerY(textPaint), textPaint)
         target(r) { listener?.onClip() }
     }
 
-    private val s get() = barHeight * 0.22f
-
-    private fun clipboard(canvas: Canvas, cx: Float, cy: Float, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_clipboard, cx, cy, s * 2.8f, color)
-
-    private fun smiley(canvas: Canvas, cx: Float, cy: Float, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_emoji, cx, cy, s * 2.8f, color)
-
-    private fun mic(canvas: Canvas, cx: Float, cy: Float, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_mic, cx, cy, s * 2.8f, color)
-
-    private fun gear(canvas: Canvas, cx: Float, cy: Float, color: Int) =
-        Icons.draw(context, canvas, R.drawable.kb_settings, cx, cy, s * 2.8f, color)
+    /** The bar's icon [res], all the same size, centered on [cx], [cy]. */
+    private fun icon(canvas: Canvas, res: Int, cx: Float, cy: Float, color: Int) =
+        Icons.draw(context, canvas, res, cx, cy, barHeight * 0.616f, color)
 
     private fun ellipsize(text: String, room: Float): String {
         if (textPaint.measureText(text) <= room) return text

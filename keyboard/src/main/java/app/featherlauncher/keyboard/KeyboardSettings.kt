@@ -43,6 +43,11 @@ class KeyboardSettings(context: Context) {
         get() = sp.getBoolean("keypadTyping", true)
         set(value) = sp.edit().putBoolean("keypadTyping", value).apply()
 
+    /** The emoji used last, newest first, as [RecentEmoji] keeps them. */
+    var recentEmoji: List<String>
+        get() = sp.getString("recentEmoji", null)?.split(' ').orEmpty()
+        set(value) = sp.edit().putString("recentEmoji", value.joinToString(" ")).apply()
+
     companion object {
         /** Whether Feather's keyboard is turned on in Android's keyboard settings. */
         fun isEnabled(context: Context): Boolean {

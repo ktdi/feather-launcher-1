@@ -370,7 +370,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        main.removeCallbacks(backRepeat)
+        backRepeat.stop()
         endVoice()
         finishTap()
         finishWord()
@@ -750,8 +750,7 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
                     used += keyCode
                     delete()
                     // Timed here: the M5's Back doesn't repeat while it's held.
-                    main.removeCallbacks(backRepeat)
-                    main.postDelayed(backRepeat, BackKey.HOLD_MS)
+                    backRepeat.start()
                 }
                 if (keyCode in used) return true
             }
@@ -834,17 +833,15 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         return true
     }
 
-    /** Back held while it deletes: another letter every [BackKey.REPEAT_MS] until it's let go. */
-    private val backRepeat: Runnable = object : Runnable {
-        override fun run() {
-            if (KeyEvent.KEYCODE_BACK !in used || !backDeletes()) return
-            delete()
-            main.postDelayed(this, BackKey.REPEAT_MS)
-        }
+    /** Back held while it deletes: it keeps deleting until it's let go or nothing's left. */
+    private val backRepeat = HeldRepeat {
+        val more = KeyEvent.KEYCODE_BACK in used && backDeletes()
+        if (more) delete()
+        more
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK) main.removeCallbacks(backRepeat)
+        if (keyCode == KeyEvent.KEYCODE_BACK) backRepeat.stop()
         if (used.remove(keyCode)) return true
         if (!tracked.remove(keyCode)) return super.onKeyUp(keyCode, event)
         if (held.remove(keyCode)) return true
