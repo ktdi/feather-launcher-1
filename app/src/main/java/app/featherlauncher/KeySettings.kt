@@ -47,15 +47,7 @@ class KeySettings(private val s: SettingsActivity) {
         val content = s.content
         // Asked for once there's a shortcut that needs it, not before.
         if (shortcuts.list.isNotEmpty() && !LauncherService.isEnabled(s)) {
-            content.addView(s.spacer())
-            content.addView(Components.group(s, p, listOf(
-                Components.row(s, p, R.drawable.ic_unlock, "Accessibility access", "Off", color = p.danger,
-                    chevron = true, inset = Ui.SPACE_L) {
-                    Setup.ACCESSIBILITY.start(s)
-                },
-            )))
-            content.addView(Components.footnote(s, p,
-                "Key shortcuts need this. In Accessibility, open ${s.getString(R.string.app_name)} and turn it on."))
+            Setup.ask(s, p, Setup.ACCESSIBILITY, "Key shortcuts need this to work in every app")
         }
 
         content.addView(s.heading(p, "Gestures"))

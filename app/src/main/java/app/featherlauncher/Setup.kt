@@ -159,7 +159,16 @@ object Setup {
         }
 
     /** One item: icon, what and why, and a Turn on button. */
-    fun row(a: Activity, p: Palette, item: Item, onStart: () -> Unit = {}): View = LinearLayout(a).apply {
+    /**
+     * Asking for what a feature needs, the same everywhere: on a settings page, under its
+     * heading, a row with [why] it's needed there and a Turn on button.
+     */
+    fun ask(s: SettingsActivity, p: Palette, item: Item, why: String) {
+        s.content.addView(s.spacer())
+        s.content.addView(Components.group(s, p, listOf(row(s, p, item, why))))
+    }
+
+    fun row(a: Activity, p: Palette, item: Item, why: String = item.why, onStart: () -> Unit = {}): View = LinearLayout(a).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPadding(Ui.dp(a, Ui.SPACE_L), Ui.dp(a, Ui.SPACE_M), Ui.dp(a, Ui.SPACE_M), Ui.dp(a, Ui.SPACE_M))
@@ -176,7 +185,7 @@ object Setup {
                 style(TextStyle.Body, p.text)
             })
             addView(TextView(a).apply {
-                text = item.why
+                text = why
                 style(TextStyle.Secondary, p.textSecondary)
                 setPadding(0, Ui.dp(a, Ui.SPACE_XS), 0, 0)
             })

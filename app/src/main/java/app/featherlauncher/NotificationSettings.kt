@@ -18,15 +18,7 @@ class NotificationSettings(private val s: SettingsActivity) {
         // Asked for once there's a filter, or an app limit holding notifications, that needs it.
         val needed = store.filters.isNotEmpty() || AppLimits.get(s).limits.any { it.holdNotifications }
         if (needed && !NotificationService.isEnabled(s)) {
-            content.addView(s.spacer())
-            content.addView(Components.group(s, p, listOf(
-                Components.row(s, p, R.drawable.ic_unlock, "Notification access", "Off", color = p.danger,
-                    chevron = true, inset = Ui.SPACE_L) {
-                    Setup.NOTIFICATIONS.start(s)
-                },
-            )))
-            content.addView(Components.footnote(s, p,
-                "Filters and held notifications need this. Open ${s.getString(R.string.app_name)} in the list and turn it on."))
+            Setup.ask(s, p, Setup.NOTIFICATIONS, "Filters and held notifications need this")
         }
 
         content.addView(s.heading(p, "Filters"))

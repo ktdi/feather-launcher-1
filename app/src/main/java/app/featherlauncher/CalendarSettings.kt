@@ -187,10 +187,7 @@ class CalendarSettings(private val s: SettingsActivity) {
     }
 
     /** A permission the clock needs, with the button to allow it. */
-    private fun needs(p: Palette, item: Setup.Item) {
-        s.content.addView(s.spacer())
-        s.content.addView(Components.group(s, p, listOf(Setup.row(s, p, item))))
-    }
+    private fun needs(p: Palette, item: Setup.Item) = Setup.ask(s, p, item, item.why)
 
     private fun granted(permission: String) = s.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 }

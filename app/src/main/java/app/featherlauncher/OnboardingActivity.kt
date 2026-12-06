@@ -510,25 +510,7 @@ class OnboardingActivity : Activity() {
                 })
             }
             if (dots) addView(stepDots().apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(24)).apply { bottomMargin = dp(Ui.SPACE_M) })
-            note?.let {
-                addView(TextView(context).apply {
-                    this.text = it
-                    style(TextStyle.Caption, brand.inkTertiary)
-                    gravity = Gravity.CENTER
-                    breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(Ui.SPACE_M) })
-            }
-            addView(brandButton(primary.first, primary.second), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-            if (secondary != null) {
-                addView(TextView(context).apply {
-                    this.text = secondary.first
-                    gravity = Gravity.CENTER
-                    style(TextStyle.Label, brand.accent)
-                    background = Ui.pressable(context, Ui.RADIUS_PILL)
-                    isFocusable = true
-                    setOnClickListener { secondary.second() }
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
-            }
+            addActions(note, primary, secondary)
         }
     }
 
@@ -572,18 +554,7 @@ class OnboardingActivity : Activity() {
                 bottomMargin = dp(if (small) Ui.SPACE_M else Ui.SPACE_XL)
             })
             addView(scroller(middle, keypadScrolls), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply { bottomMargin = dp(Ui.SPACE_M) })
-            note?.let {
-                addView(TextView(context).apply {
-                    this.text = it
-                    style(TextStyle.Caption, brand.inkTertiary)
-                    gravity = Gravity.CENTER
-                    breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED
-                }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(Ui.SPACE_M) })
-            }
-            addView(brandButton(primary.first, primary.second), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
-            secondary?.let { (label, action) ->
-                addView(textButton(label, action), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
-            }
+            addActions(note, primary, secondary)
         }
     }
 
@@ -600,6 +571,22 @@ class OnboardingActivity : Activity() {
     }
 
     /** A quieter choice in Feather's blue: a word, no button around it. */
+    /** The foot of every page: an optional [note], the [primary] button, and an optional quieter [secondary] one. */
+    private fun LinearLayout.addActions(note: String?, primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>?) {
+        note?.let {
+            addView(TextView(context).apply {
+                this.text = it
+                style(TextStyle.Caption, brand.inkTertiary)
+                gravity = Gravity.CENTER
+                breakStrategy = android.text.Layout.BREAK_STRATEGY_BALANCED
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(Ui.SPACE_M) })
+        }
+        addView(brandButton(primary.first, primary.second), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)))
+        secondary?.let { (label, action) ->
+            addView(textButton(label, action), LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)).apply { topMargin = dp(Ui.SPACE_XS) })
+        }
+    }
+
     private fun textButton(label: String, onClick: () -> Unit) = TextView(this).apply {
         text = label
         gravity = Gravity.CENTER

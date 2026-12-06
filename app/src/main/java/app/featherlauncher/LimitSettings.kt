@@ -197,15 +197,7 @@ class LimitSettings(private val s: SettingsActivity) {
     /** Limits need the accessibility service to cover apps however they're opened. */
     private fun accessNeeded(p: Palette) {
         if (LauncherService.isEnabled(s)) return
-        s.content.addView(s.spacer())
-        s.content.addView(Components.group(s, p, listOf(
-            Components.row(s, p, R.drawable.ic_unlock, "Accessibility access", "Off", color = p.danger,
-                chevron = true, inset = Ui.SPACE_L) {
-                Setup.ACCESSIBILITY.start(s)
-            },
-        )))
-        s.content.addView(Components.footnote(s, p,
-            "App limits need this to lock apps however they're opened. In Accessibility, open ${s.getString(R.string.app_name)} and turn it on."))
+        Setup.ask(s, p, Setup.ACCESSIBILITY, "App limits need this to lock apps however they're opened")
     }
 
     /** "Block · 11:00 PM–6:00 AM · 5 apps", or "Off". */

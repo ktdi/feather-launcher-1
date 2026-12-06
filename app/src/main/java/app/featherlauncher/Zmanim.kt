@@ -174,21 +174,7 @@ object Zmanim {
             if (sunset != null && now >= sunset) add(Calendar.DAY_OF_MONTH, 1)
         }
         val leap = cal.getActualMaximum(Calendar.DAY_OF_YEAR) > 380
-        val month = when (cal.get(Calendar.MONTH)) {
-            HebrewCalendar.TISHRI -> "Tishrei"
-            HebrewCalendar.HESHVAN -> "Cheshvan"
-            HebrewCalendar.KISLEV -> "Kislev"
-            HebrewCalendar.TEVET -> "Teves"
-            HebrewCalendar.SHEVAT -> "Shevat"
-            HebrewCalendar.ADAR_1 -> "Adar I"
-            HebrewCalendar.ADAR -> if (leap) "Adar II" else "Adar"
-            HebrewCalendar.NISAN -> "Nissan"
-            HebrewCalendar.IYAR -> "Iyar"
-            HebrewCalendar.SIVAN -> "Sivan"
-            HebrewCalendar.TAMUZ -> "Tammuz"
-            HebrewCalendar.AV -> "Av"
-            else -> "Elul"
-        }
+        val month = JewishCalendar.monthName(cal.get(Calendar.MONTH), leap)
         return "${cal.get(Calendar.DAY_OF_MONTH)} $month"
     }
 
