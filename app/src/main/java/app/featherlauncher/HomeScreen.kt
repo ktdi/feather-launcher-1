@@ -81,7 +81,7 @@ class HomeScreen(
         contentDescription = "Home screen"
         setOnFocusChangeListener { v, has -> if (!has) v.isFocusable = false }
         setOnKeyListener { v, code, event ->
-            val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER
+            val ok = Keys.isOk(code)
             val held = event.action == KeyEvent.ACTION_DOWN && event.isLongPress
             val tapped = event.action == KeyEvent.ACTION_UP && !event.isCanceled
             if (ok && (held || tapped)) {
@@ -992,28 +992,8 @@ class HomeScreen(
 
     /** A key while moving with the keypad. Returns true: every key is the move's while it lasts. */
     fun keyMove(event: KeyEvent): Boolean {
-        val down = event.action == KeyEvent.ACTION_DOWN
-        resize?.let { frame ->
-            when (event.keyCode) {
-                KeyEvent.KEYCODE_DPAD_LEFT -> if (down) frame.step(-1, 0)
-                KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) frame.step(1, 0)
-                KeyEvent.KEYCODE_DPAD_UP -> if (down) frame.step(0, -1)
-                KeyEvent.KEYCODE_DPAD_DOWN -> if (down) frame.step(0, 1)
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BACK ->
-                    if (!down && !event.isCanceled) finishResize()
-            }
-            return true
-        }
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (down) drag.keyStep(-1, 0)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) drag.keyStep(1, 0)
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) drag.keyStep(0, -1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) drag.keyStep(0, 1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU ->
-                if (!down && !event.isCanceled) drag.keyDrop()
-            KeyEvent.KEYCODE_BACK -> if (!down && !event.isCanceled) drag.keyCancel()
-        }
-        return true
+        resize?.let { frame -> return Keys.move(event, frame::step, { finishResize() }) }
+        return Keys.move(event, drag::keyStep, drag::keyDrop, drag::keyCancel)
     }
 
     /** The rest of a touch that ended a keypad move. */

@@ -1688,7 +1688,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         LastInput.key(event)
         if (pinKey(event)) return true
         // OK held on the page opened its menu; letting go of it is part of that hold.
-        if (homeScreen.heldOk && event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER)) {
+        if (homeScreen.heldOk && Keys.isOk(event.keyCode)) {
             if (event.action == KeyEvent.ACTION_UP) homeScreen.heldOk = false
             return true
         }
@@ -1698,7 +1698,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
         // A held arrow does something (see holdAction); a press still just moves.
         if (heldArrow(event)) return true
         // OK on the search bar opens the first result, as Enter does in the text box.
-        if (event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER) &&
+        if (Keys.isOk(event.keyCode) &&
             currentFocus?.id == R.id.search_bar && drawerOpen && !overlays.isShowing) {
             if (event.action == KeyEvent.ACTION_UP) adapter.primary?.invoke()
             return true
@@ -1718,7 +1718,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
             return true
         }
         // A quick OK on a widget goes into it (holding it still opens its menu).
-        if (event.keyCode in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER) && !drawerOpen && !overlays.isShowing &&
+        if (Keys.isOk(event.keyCode) && !drawerOpen && !overlays.isShowing &&
             event.action == KeyEvent.ACTION_UP && !event.isCanceled &&
             event.eventTime - event.downTime < android.view.ViewConfiguration.getLongPressTimeout() &&
             homeScreen.enterWidget(currentFocus)) return true
@@ -2209,24 +2209,9 @@ class HomeActivity : Activity(), HomeScreen.Host {
 
     private var keyMover: KeyMover? = null
 
-    private fun KeyMover.handle(event: KeyEvent): Boolean {
-        val down = event.action == KeyEvent.ACTION_DOWN
-        when (event.keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> if (down) step(-1, 0)
-            KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) step(1, 0)
-            KeyEvent.KEYCODE_DPAD_UP -> if (down) step(0, -1)
-            KeyEvent.KEYCODE_DPAD_DOWN -> if (down) step(0, 1)
-            KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_MENU -> if (!down && !event.isCanceled) {
-                keyMover = null
-                done()
-            }
-            KeyEvent.KEYCODE_BACK -> if (!down && !event.isCanceled) {
-                keyMover = null
-                undo()
-            }
-        }
-        return true
-    }
+    private fun KeyMover.handle(event: KeyEvent) = Keys.move(event, step,
+        done = { keyMover = null; done() },
+        undo = { keyMover = null; undo() })
 
     /** Moves a category's tab along the bar with the left and right arrows. */
     private fun moveCategoryWithKeys(c: Categories.Item) {
