@@ -107,6 +107,8 @@ object Components {
         subtitle: String? = null,
         /** The icon's own color, as on Settings' main page, where each row's icon has one. */
         iconColor: Int? = null,
+        /** At the far end, after the value: a button (Turn on). */
+        end: View? = null,
         onClick: () -> Unit,
     ): View = LinearLayout(ctx).apply {
         orientation = LinearLayout.HORIZONTAL
@@ -146,6 +148,7 @@ object Components {
                 setPadding(dp(ctx, Ui.SPACE_S), 0, 0, 0)
             })
         }
+        if (end != null) addView(end, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(ctx, 36)).apply { marginStart = dp(ctx, Ui.SPACE_S) })
         if (chevron) {
             addView(ImageView(ctx).apply {
                 setImageResource(R.drawable.ic_chevron_right)
