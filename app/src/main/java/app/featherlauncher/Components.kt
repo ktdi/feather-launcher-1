@@ -132,7 +132,7 @@ object Components {
             if (subtitle != null) addView(TextView(ctx).apply {
                 text = subtitle
                 style(TextStyle.Secondary, p.textSecondary)
-                maxLines = 2
+                maxLines = 3
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setPadding(0, dp(ctx, Ui.SPACE_XS), 0, 0)
             })
