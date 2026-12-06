@@ -455,11 +455,14 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         nextWords = emptyList()
         lastCorrection = null
         composer.before = wordsBefore()
-        composer.caps = when (shift) {
-            TouchKeyboardView.Shift.LOCK -> Composer.Caps.ALL
-            TouchKeyboardView.Shift.ONCE -> Composer.Caps.FIRST
-            TouchKeyboardView.Shift.OFF -> Composer.Caps.NONE
-        }
+        composer.caps = shiftCaps()
+    }
+
+    /** The capitals Shift gives a word: all of it locked, the first letter once. */
+    private fun shiftCaps() = when (shift) {
+        TouchKeyboardView.Shift.LOCK -> Composer.Caps.ALL
+        TouchKeyboardView.Shift.ONCE -> Composer.Caps.FIRST
+        TouchKeyboardView.Shift.OFF -> Composer.Caps.NONE
     }
 
     /**
@@ -494,11 +497,8 @@ class FeatherKeyboard : InputMethodService(), TouchKeyboardView.Listener, Sugges
         .take(6)
 
     /** The next words as the bar shows them and they go in: with a capital where Shift is on. */
-    private fun shownNext(): List<String> = when {
-        !language.cased || shift == TouchKeyboardView.Shift.OFF -> nextWords
-        shift == TouchKeyboardView.Shift.LOCK -> nextWords.map { it.uppercase() }
-        else -> nextWords.map { w -> if (w.none { it.isUpperCase() }) w.replaceFirstChar { it.uppercaseChar() } else w }
-    }
+    private fun shownNext(): List<String> =
+        if (!language.cased) nextWords else nextWords.map { Composer.applyCaps(it, shiftCaps()) }
 
     /** Offers what usually comes next, after a word is finished or where a sentence starts. */
     private fun offerNext() {

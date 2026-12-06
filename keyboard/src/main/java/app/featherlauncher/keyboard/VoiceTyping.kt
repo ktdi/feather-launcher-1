@@ -47,13 +47,13 @@ class VoiceTyping(private val context: Context, private val listener: Listener) 
 
             override fun onResults(results: Bundle) {
                 val text = best(results)
-                close()
+                stop()
                 listener.onHeard(text.orEmpty(), true)
                 listener.onVoiceStopped(if (text.isNullOrBlank()) NOT_HEARD else null)
             }
 
             override fun onError(error: Int) {
-                close()
+                stop()
                 listener.onVoiceStopped(when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> NOT_HEARD
                     SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> "Voice typing needs the internet"
@@ -86,10 +86,6 @@ class VoiceTyping(private val context: Context, private val listener: Listener) 
 
     /** Stops at once, without a result. */
     fun stop() {
-        close()
-    }
-
-    private fun close() {
         listening = false
         recognizer?.let { runCatching { it.cancel(); it.destroy() } }
         recognizer = null

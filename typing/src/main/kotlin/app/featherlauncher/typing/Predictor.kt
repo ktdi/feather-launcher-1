@@ -72,7 +72,7 @@ class Predictor(
 
     /** Whether [word] can be suggested: in the word list (in some capitals), or one of their own words. */
     fun isWord(word: String): Boolean =
-        isKnown(word) || frequency(word.replaceFirstChar { it.uppercaseChar() }) > 0 || user.isOwn(word)
+        isKnown(word) || knownCapitalized(word) || user.isOwn(word)
 
     /** The person's own words changed: look at them again on the next suggestion. */
     fun ownWordsChanged() { ownCache = null }
@@ -88,8 +88,14 @@ class Predictor(
 
     /** Their own words, without ones that are in the word list with a capital ("i" for "I"). */
     private fun own(): List<Pair<String, Int>> = ownCache ?: user.own(::isKnown)
-        .filter { !blocked.isBlocked(it.first) && frequency(it.first.replaceFirstChar { c -> c.uppercaseChar() }) == 0 }
+        .filter { !blocked.isBlocked(it.first) && !knownCapitalized(it.first) }
         .also { ownCache = it }
+
+    /** Whether [word] is in the word list with a capital first letter ("i" as "I", "monday" as "Monday"). */
+    private fun knownCapitalized(word: String) = frequency(word.replaceFirstChar { it.uppercaseChar() }) > 0
+
+    /** How common one of their own words counts as, typed [count] times. */
+    private fun ownFrequency(count: Int) = OWN_FREQUENCY + minOf(count, 20)
 
     /** Words for [slots] after [previous] (null at the start of a sentence), best first. */
     fun suggest(slots: List<Slot>, previous: String?, limit: Int = 8): List<String> =
@@ -112,25 +118,18 @@ class Predictor(
 
         dictionary?.let { search(it, slots, budget, !keys, odds, ::offer) }
 
+        // Words from outside the word list, offered as common as [frequency] says if they fit.
         val exact = BooleanArray(1)
-        for ((word, count) in own()) {
+        fun offerIfFits(word: String, frequency: () -> Int) {
             val cost = Fit.cost(word, slots, exact)
-            if (cost == Fit.NONE || cost > budget) continue
-            val f = OWN_FREQUENCY + minOf(count, 20)
+            if (cost == Fit.NONE || cost > budget) return
+            val f = frequency().takeIf { it > 0 } ?: return
             offer(word, score(f, exact[0], cost, word.length - slots.size, odds, word), cost, exact[0], f)
         }
-        for (word in names) {
-            val cost = Fit.cost(word, slots, exact)
-            if (cost == Fit.NONE || cost > budget) continue
-            offer(word, score(NAME_FREQUENCY, exact[0], cost, word.length - slots.size, odds, word), cost, exact[0], NAME_FREQUENCY)
-        }
+        for ((word, count) in own()) offerIfFits(word) { ownFrequency(count) }
+        for (word in names) offerIfFits(word) { NAME_FREQUENCY }
         // What the sentence calls for, even if it's not among the most common words that fit: "New Yo" is York.
-        for (word in odds.words()) {
-            val cost = Fit.cost(word, slots, exact)
-            if (cost == Fit.NONE || cost > budget || blocked.isBlocked(word)) continue
-            val f = frequency(word).takeIf { it > 0 } ?: continue
-            offer(word, score(f, exact[0], cost, word.length - slots.size, odds, word), cost, exact[0], f)
-        }
+        for (word in odds.words()) if (!blocked.isBlocked(word)) offerIfFits(word) { frequency(word) }
         return found.values.sortedByDescending { it.score }.take(limit)
     }
 
@@ -151,7 +150,7 @@ class Predictor(
                 bonus(word, odds.previous) + odds.bonus(word, frequency)
         }
         dictionary?.let { glide.search(it, ::offer) }
-        for ((word, count) in own()) glide.fits(word).let { if (it >= 0) offer(word, OWN_FREQUENCY + minOf(count, 20), it) }
+        for ((word, count) in own()) glide.fits(word).let { if (it >= 0) offer(word, ownFrequency(count), it) }
         for (word in names) glide.fits(word).let { if (it >= 0) offer(word, NAME_FREQUENCY, it) }
         return found.entries.sortedByDescending { it.value }.take(limit).map { it.key }
     }

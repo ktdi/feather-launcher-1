@@ -48,6 +48,11 @@ class KeyboardSettings(context: Context) {
         get() = sp.getString("recentEmoji", null)?.split(' ').orEmpty()
         set(value) = sp.edit().putString("recentEmoji", value.joinToString(" ")).apply()
 
+    /** The person's own email addresses, typed in email boxes before, newest first. */
+    var ownEmails: List<String>
+        get() = sp.getString("emails", null)?.split('\n')?.filter { it.isNotBlank() }.orEmpty()
+        set(value) = sp.edit().putString("emails", value.joinToString("\n")).apply()
+
     companion object {
         /** Whether Feather's keyboard is turned on in Android's keyboard settings. */
         fun isEnabled(context: Context): Boolean {
