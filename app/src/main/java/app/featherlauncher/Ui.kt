@@ -63,15 +63,10 @@ object Ui {
      */
     fun cursor(field: android.widget.TextView, color: Int) {
         val ctx = field.context
-        field.textCursorDrawable = GradientDrawable().apply {
-            setColor(color)
-            setSize(dp(ctx, 2), 0)
-            cornerRadius = dp(ctx, 1).toFloat()
+        field.highlightColor = (color and 0xFFFFFF) or 0x40000000
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            Api29UiHelper.cursor(field, color, dp(ctx, 2), dp(ctx, 1).toFloat())
         }
-        field.highlightColor = color.withAlpha(0x40)
-        field.textSelectHandle?.mutate()?.let { it.setTint(color); field.setTextSelectHandle(it) }
-        field.textSelectHandleLeft?.mutate()?.let { it.setTint(color); field.setTextSelectHandleLeft(it) }
-        field.textSelectHandleRight?.mutate()?.let { it.setTint(color); field.setTextSelectHandleRight(it) }
     }
 
     fun rounded(context: Context, color: Int, radiusDp: Int, strokeColor: Int = 0): GradientDrawable =

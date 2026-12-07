@@ -190,3 +190,20 @@ object MediaThumbnailHelper {
         }
     }
 }
+
+@TargetApi(Build.VERSION_CODES.Q)
+object Api29UiHelper {
+    fun cursor(field: android.widget.TextView, color: Int, cursorWidth: Int, cornerRadius: Float) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            field.textCursorDrawable = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color)
+                setSize(cursorWidth, 0)
+                this.cornerRadius = cornerRadius
+            }
+        }
+        field.highlightColor = (color and 0xFFFFFF) or 0x40000000
+        field.textSelectHandle?.mutate()?.let { it.setTint(color); field.setTextSelectHandle(it) }
+        field.textSelectHandleLeft?.mutate()?.let { it.setTint(color); field.setTextSelectHandleLeft(it) }
+        field.textSelectHandleRight?.mutate()?.let { it.setTint(color); field.setTextSelectHandleRight(it) }
+    }
+}
