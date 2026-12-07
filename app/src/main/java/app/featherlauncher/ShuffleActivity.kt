@@ -870,9 +870,7 @@ class ShuffleActivity : ScrollingPage() {
     // region Thumbnails
 
     /** The phone's own small copy of the photo at [uri], [size] dp across. */
-    private fun albumThumb(uri: Uri, size: Int = TILE): Bitmap? = runCatching {
-        contentResolver.loadThumbnail(uri, Size(dp(size), dp(size)), null)
-    }.getOrNull()
+    private fun albumThumb(uri: Uri, size: Int = TILE): Bitmap? = MediaThumbnailHelper.loadThumbnail(this@ShuffleActivity, uri, Size(dp(size), dp(size)))
 
     private fun fileThumb(file: File): Bitmap? = Pictures.decodeSampled(file, dp(TILE), dp(TILE))
 

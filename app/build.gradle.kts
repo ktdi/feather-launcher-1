@@ -35,7 +35,7 @@ android {
 
     defaultConfig {
         applicationId = "app.featherlauncher"
-        minSdk = 30
+        minSdk = 28
         targetSdk = 37
         // Raise for every release; the updater compares it with the release's tag (v1.1).
         val release = "1.9"

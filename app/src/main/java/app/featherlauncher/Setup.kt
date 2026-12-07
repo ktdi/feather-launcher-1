@@ -2,7 +2,6 @@ package app.featherlauncher
 
 import android.Manifest
 import android.app.Activity
-import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -41,14 +40,27 @@ object Setup {
     /** "4 of 10 allowed", for the Permissions row in Settings. */
     fun summary(context: Context) = "${items.count { it.done(context) }} of ${items.size} allowed"
 
-    fun isHome(context: Context) = HOME.done(context)
+    fun isHome(context: Context) = isDefaultHome(context)
+
+    fun isDefaultHome(context: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            return Api29RoleHelper.isHome(context)
+        }
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolve = context.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return resolve?.activityInfo?.packageName == context.packageName
+    }
+
+    fun requestHome(activity: Activity) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+            if (Api29RoleHelper.requestHome(activity)) return
+        }
+        activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS))
+    }
 
     val HOME = Item("Set Feather Launcher as your home app", "Open Feather Launcher when you press Home", R.drawable.ic_home,
-            done = { it.getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME) },
-            start = { a ->
-                @Suppress("DEPRECATION")
-                a.startActivityForResult(a.getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), 0)
-            },
+            done = { isDefaultHome(it) },
+            start = { a -> requestHome(a) },
             manage = { a -> open(a, Intent(Settings.ACTION_HOME_SETTINGS), null) },
             allowedTitle = "Default home app")
 
@@ -176,5 +188,18 @@ object Setup {
         // The button does what the whole row does; only the row takes the keypad's highlight.
         val turnOn = Components.pillButton(a, "Turn on", p.accent, p.onAccent) { go() }.apply { isFocusable = false }
         return Components.row(a, p, item.icon, item.title, subtitle = why, end = turnOn) { go() }
+    }
+}
+
+@android.annotation.TargetApi(android.os.Build.VERSION_CODES.Q)
+private object Api29RoleHelper {
+    fun isHome(context: Context): Boolean =
+        context.getSystemService(android.app.role.RoleManager::class.java)?.isRoleHeld(android.app.role.RoleManager.ROLE_HOME) == true
+
+    fun requestHome(activity: Activity): Boolean {
+        val rm = activity.getSystemService(android.app.role.RoleManager::class.java) ?: return false
+        @Suppress("DEPRECATION")
+        activity.startActivityForResult(rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME), 0)
+        return true
     }
 }

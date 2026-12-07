@@ -171,14 +171,13 @@ private class DotGrid(context: Context, private val count: Int) : View(context) 
  */
 @SuppressLint("ViewConstructor")
 class HomePreview(private val activity: SettingsActivity, private val p: Palette, private val maxShare: Float, private val below: Int = 0) : View(activity) {
-    private val window = activity.windowManager.currentWindowMetrics
-    private val bars = window.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars())
+    private val metrics = WindowHelper.getScreenMetrics(activity)
     private val density = activity.resources.displayMetrics.density
     /** The screen (dp) and its system bars. */
-    private val screenW = window.bounds.width() / density
-    private val screenH = window.bounds.height() / density
-    private val barTop = bars.top / density
-    private val barBottom = bars.bottom / density
+    private val screenW = metrics.width / density
+    private val screenH = metrics.height / density
+    private val barTop = metrics.barTop / density
+    private val barBottom = metrics.barBottom / density
 
     /** How many px of the preview each dp on the screen is. */
     private var k = 1f

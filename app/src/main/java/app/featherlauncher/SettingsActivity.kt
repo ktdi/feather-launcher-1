@@ -163,18 +163,15 @@ class SettingsActivity : Activity() {
         root = FrameLayout(this)
         overlays = Overlays(root) { palette }
         setContentView(root)
-        root.setOnApplyWindowInsetsListener { _, windowInsets ->
-            val bars = windowInsets.getInsets(WindowInsets.Type.systemBars())
-            val next = Rect(bars.left, bars.top, bars.right, bars.bottom)
-            overlays.imeBottom = windowInsets.getInsets(WindowInsets.Type.ime()).bottom
+        WindowHelper.setOnApplyInsets(root) { bars, imeBottom ->
+            overlays.imeBottom = imeBottom
             // Only a change in the system bars needs a redraw; the keyboard opening must not
             // rebuild the page, or it would close the sheet being typed into.
-            if (next != insets) {
-                insets = next
+            if (bars != insets) {
+                insets = bars
                 overlays.insets = insets
                 build()
             }
-            windowInsets
         }
         // The page is first drawn once the system bars' insets arrive, just before the first frame;
         // building it here too would only be thrown away.

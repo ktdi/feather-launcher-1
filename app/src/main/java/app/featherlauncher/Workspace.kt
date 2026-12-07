@@ -419,11 +419,12 @@ class Workspace(context: Context) {
          * short screen), everything gets a little smaller until they fit.
          */
         fun gridFor(activity: android.app.Activity, size: HomeSize, dock: Boolean): HomeGrid {
-            val window = activity.windowManager.currentWindowMetrics
-            val bars = window.windowInsets.getInsets(android.view.WindowInsets.Type.systemBars())
+            val metrics = WindowHelper.getScreenMetrics(activity)
+            val window = metrics.width
+            val bars = android.graphics.Rect(metrics.barLeft, metrics.barTop, metrics.barRight, metrics.barBottom)
             val density = activity.resources.displayMetrics.density
-            val widthDp = window.bounds.width() / density
-            val heightDp = (window.bounds.height() - bars.top - bars.bottom) / density
+            val widthDp = window / density
+            val heightDp = (metrics.height - metrics.barTop - metrics.barBottom) / density
             val column = (widthDp - 2 * Ui.BAR_MARGIN) / size.cols
             // The page's share of the screen (see activity_home.xml): all but the page's top margin
             // and [PAGE_TOP], the page dots, and the dock with its bottom margin (or the margin alone).

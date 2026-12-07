@@ -1,6 +1,7 @@
 package app.featherlauncher
 
 import android.content.Intent
+import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import app.featherlauncher.keyboard.KeyboardSettings
@@ -147,7 +148,9 @@ class KeyboardPage(private val s: SettingsActivity) {
         fun use(context: android.content.Context): Boolean {
             val imm = context.getSystemService(InputMethodManager::class.java)
             val id = imm.enabledInputMethodList.firstOrNull { it.packageName == context.packageName }?.id
-            val switched = id != null && LauncherService.running?.softKeyboardController?.switchToInputMethod(id) == true
+            val switched = id != null && if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                Api30KeyboardHelper.switchToInputMethod(LauncherService.running, id)
+            } else false
             if (!switched) imm.showInputMethodPicker()
             return switched
         }

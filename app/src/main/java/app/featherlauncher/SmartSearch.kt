@@ -287,7 +287,7 @@ class SmartSearch(private val context: Context, private val start: (Intent) -> U
                         start(Intent(Intent.ACTION_VIEW).setDataAndType(itemUri, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
                     }
                     if (type == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE || type == MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO) {
-                        found.bitmap = runCatching { context.contentResolver.loadThumbnail(itemUri, Size(128, 128), null) }.getOrNull()
+                        found.bitmap = MediaThumbnailHelper.loadThumbnail(context, itemUri, Size(128, 128))
                     }
                     results += found
                 }

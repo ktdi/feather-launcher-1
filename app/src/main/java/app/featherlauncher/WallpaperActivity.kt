@@ -806,7 +806,8 @@ class WallpaperActivity : ScrollingPage() {
 
     private fun targetSize(): Pair<Int, Int> {
         val m = resources.displayMetrics
-        val bounds = windowManager.currentWindowMetrics.bounds
+        val metrics = WindowHelper.getScreenMetrics(this)
+        val bounds = android.graphics.Rect(0, 0, metrics.width, metrics.height)
         return max(bounds.width(), m.widthPixels) to max(bounds.height(), m.heightPixels)
     }
 

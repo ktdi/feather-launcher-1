@@ -88,8 +88,7 @@ class HomeActivity : Activity(), HomeScreen.Host {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        @Suppress("DEPRECATION")
-        window.setDecorFitsSystemWindows(false)
+        WindowHelper.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_home)
         // Newer Android sends Back here instead of as a key press.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { onBack() }
@@ -217,8 +216,8 @@ class HomeActivity : Activity(), HomeScreen.Host {
         // Like Smart Launcher: the search bar has the dock's tone.
         findViewById<View>(R.id.search_bar).background = Ui.rounded(this, palette.glass, Ui.RADIUS_PILL)
         // Dark status bar icons over a light wallpaper and the light app list that goes with it.
-        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        window.insetsController?.setSystemBarsAppearance(if (palette.wallpaperIsLight) light else 0, light)
+        val light = palette.wallpaperIsLight
+        WindowHelper.setLightSystemBars(window, light, light)
         search.setTextColor(palette.onWall)
         search.setHintTextColor(palette.onWallSecondary)
         Ui.cursor(search, palette.onWall)
@@ -462,19 +461,16 @@ class HomeActivity : Activity(), HomeScreen.Host {
     // region Layout
 
     private fun setUpInsets() {
-        findViewById<View>(R.id.root).setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars())
-            val ime = insets.getInsets(WindowInsets.Type.ime())
+        WindowHelper.setOnApplyInsets(findViewById<View>(R.id.root)) { bars, imeBottom ->
             home.setPadding(home.paddingLeft, bars.top, home.paddingRight, bars.bottom)
             // The results keep filling the screen while the keyboard slides up over them (no blank
             // gap while it animates in); the list just gets room at its end, so the last results can
             // scroll above the keyboard. A sheet being typed in rises on its own instead.
-            val listIme = if (overlays.isShowing) 0 else ime.bottom
+            val listIme = if (overlays.isShowing) 0 else imeBottom
             drawer.setPadding(drawer.paddingLeft, bars.top, drawer.paddingRight, bars.bottom)
-            list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(12) + max(0, listIme - bars.bottom))
-            overlays.insets = Rect(bars.left, bars.top, bars.right, bars.bottom)
-            overlays.imeBottom = ime.bottom
-            insets
+            list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(12) + max(0, imeBottom - bars.bottom))
+            overlays.insets = bars
+            overlays.imeBottom = imeBottom
         }
     }
 

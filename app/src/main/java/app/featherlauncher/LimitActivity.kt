@@ -81,10 +81,8 @@ class LimitActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
         root.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.setOnApplyWindowInsetsListener { _, insets ->
-            val bars = insets.getInsets(WindowInsets.Type.systemBars())
+        WindowHelper.setOnApplyInsets(root) { bars, _ ->
             column.setPadding(dp(Ui.SPACE_XL), bars.top + dp(Ui.SPACE_XL), dp(Ui.SPACE_XL), bars.bottom + dp(Ui.SPACE_L))
-            insets
         }
 
         // The message, in the middle of the screen.

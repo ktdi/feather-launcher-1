@@ -73,14 +73,11 @@ class OnboardingActivity : Activity() {
         setContentView(root)
         darkBars = dark
         applyBars()
-        root.setOnApplyWindowInsetsListener { _, w ->
-            val bars = w.getInsets(WindowInsets.Type.systemBars())
-            val next = Rect(bars.left, bars.top, bars.right, bars.bottom)
-            if (next != insets) {
-                insets = next
+        WindowHelper.setOnApplyInsets(root) { bars, _ ->
+            if (bars != insets) {
+                insets = bars
                 show(step, animate = false)
             }
-            w
         }
         // The apps load on their own, and the home screen hears of it; the app list preview does too.
         val repo = Launcher.repo(this)
@@ -236,8 +233,7 @@ class OnboardingActivity : Activity() {
     private fun askForHome() {
         saved.edit().putBoolean("asked_home", true).apply()
         runCatching {
-            @Suppress("DEPRECATION")
-            startActivityForResult(getSystemService(RoleManager::class.java).createRequestRoleIntent(RoleManager.ROLE_HOME), 0)
+            Setup.requestHome(this)
         }.onFailure { next() }
     }
 
@@ -613,7 +609,7 @@ class OnboardingActivity : Activity() {
         }
     }
 
-    private fun isHome() = getSystemService(RoleManager::class.java).isRoleHeld(RoleManager.ROLE_HOME)
+    private fun isHome() = Setup.isDefaultHome(this)
 
     private fun dp(value: Float) = value * resources.displayMetrics.density
 

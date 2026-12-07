@@ -46,7 +46,7 @@ object Pictures {
      * which works the same way.
      */
     fun picker(many: Boolean): Intent =
-        if (SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.R) >= 2) {
             Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*").apply {
                 if (many) putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
             }

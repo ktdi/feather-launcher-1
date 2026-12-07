@@ -20,8 +20,7 @@ object Pages {
      * insets), and sends Back to [back]: newer Android sends it here instead of as a key press.
      */
     fun setUp(activity: Activity, back: () -> Unit) {
-        @Suppress("DEPRECATION")
-        activity.window.setDecorFitsSystemWindows(false)
+        WindowHelper.setDecorFitsSystemWindows(activity.window, false)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT) { back() }
         }
@@ -29,8 +28,7 @@ object Pages {
 
     /** Dark status and navigation bar icons on a light page, light ones on a [dark] page. */
     fun barIcons(activity: Activity, dark: Boolean) {
-        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-        activity.window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+        WindowHelper.setLightSystemBars(activity.window, !dark, !dark)
     }
 
     /**
@@ -67,15 +65,13 @@ abstract class ScrollingPage : Activity() {
         overlays = Overlays(root) { palette }
         setContentView(root)
         Pages.barIcons(this, palette.dark)
-        root.setOnApplyWindowInsetsListener { _, windowInsets ->
-            val bars = windowInsets.getInsets(WindowInsets.Type.systemBars())
+        WindowHelper.setOnApplyInsets(root) { bars, _ ->
             val next = Rect(bars.left, bars.top, bars.right, bars.bottom)
             if (next != insets) {
                 insets = next
                 overlays.insets = insets
                 build()
             }
-            windowInsets
         }
         // The insets usually come first and build the page; built here only if they didn't, so it's built once.
         root.post { if (scroll == null) build() }
